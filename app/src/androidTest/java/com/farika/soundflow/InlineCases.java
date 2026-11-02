@@ -8,7 +8,7 @@ final class InlineCases {
  static Object field(Object o,Class<?> type,String n)throws Exception{java.lang.reflect.Field f=type.getDeclaredField(n);f.setAccessible(true);return f.get(o);}
  static void call(Object o,String method,Class<?>[] types,Object...args){try{java.lang.reflect.Method m=MainActivity.class.getDeclaredMethod(method,types);m.setAccessible(true);m.invoke(o,args);}catch(Exception e){throw new RuntimeException(e);}}
  public static class FixtureActivity extends MainActivity {
-  @Override protected AccountWriter createAccountWriter(AccountWriter.Callback callback){return new AccountWriter(this,callback){@Override protected WebViewClient websiteClient(){WebViewClient real=super.websiteClient();return new WebViewClient(){
+  @Override protected AccountWriter createAccountWriter(AccountWriter.Callback callback){return new BrowserAccountWriter(this,callback){@Override protected WebViewClient websiteClient(){WebViewClient real=super.websiteClient();return new WebViewClient(){
    public boolean shouldOverrideUrlLoading(WebView w,WebResourceRequest r){return real.shouldOverrideUrlLoading(w,r);}
    public void onPageStarted(WebView w,String u,android.graphics.Bitmap b){real.onPageStarted(w,u,b);}
    public void onPageFinished(WebView w,String u){real.onPageFinished(w,u);}
@@ -31,7 +31,7 @@ final class InlineCases {
     if(op.equals("LIKE")||op.equals("UNLIKE")||op.equals("HYDRATION")){call(a[0],"toggleLike",new Class<?>[]{Library.Track.class},t);call(a[0],"toggleLike",new Class<?>[]{Library.Track.class},t);}else call(a[0],"accountOperation",new Class<?>[]{String.class,String.class,String.class,String.class},op.equals("DENIED")||op.equals("OTHER_OWNER")?"LIKE":op,"456",op.equals("ADD")?"77":"","Synthetic list");
    }catch(Exception e){throw new RuntimeException(e);}});
    long end=System.currentTimeMillis()+90000;boolean done=false;while(System.currentTimeMillis()<end){boolean[] busy={true};i.runOnMainSync(()->{try{AccountWriter w=(AccountWriter)field(a[0],MainActivity.class,"accountWriter");busy[0]=w!=null&&w.busy();}catch(Exception e){throw new RuntimeException(e);}});if(!busy[0]){done=true;break;}Thread.sleep(200);}
-   i.runOnMainSync(()->{try{AccountWriter writer=(AccountWriter)field(a[0],MainActivity.class,"accountWriter");WebView web=(WebView)field(writer,AccountWriter.class,"web");if(web!=null){check(!web.getSettings().getUserAgentString().contains("Android"),op.toLowerCase()+"_desktop_site_mode");check(web.getWidth()>1&&web.getHeight()>1,op.toLowerCase()+"_real_viewport");}}catch(Exception e){throw new RuntimeException(e);}});
+   i.runOnMainSync(()->{try{AccountWriter writer=(AccountWriter)field(a[0],MainActivity.class,"accountWriter");WebView web=(WebView)field(writer,BrowserAccountWriter.class,"web");if(web!=null){check(!web.getSettings().getUserAgentString().contains("Android"),op.toLowerCase()+"_desktop_site_mode");check(web.getWidth()>1&&web.getHeight()>1,op.toLowerCase()+"_real_viewport");}}catch(Exception e){throw new RuntimeException(e);}});
    check(done,op.toLowerCase()+"_completed_in_place");check(!a[0].isFinishing(),op.toLowerCase()+"_main_not_closed");check(monitor.getHits()==0,op.toLowerCase()+"_no_browser_activity");
    if(op.equals("OTHER_OWNER")){check(writes==0,"wrong_owner_no_write");check(!new Library(c).find("sc:456").liked,"wrong_owner_no_false_like");}
    else if(op.equals("DENIED")){check(writes==1,"denial_not_retried");check(!new Library(c).find("sc:456").liked,"denial_no_false_like");check(Session.get(c).equals(TOKEN),"denial_preserves_auth");}

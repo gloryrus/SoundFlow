@@ -1,68 +1,77 @@
 package com.farika.soundflow;
-import android.app.Activity;
-import android.content.Intent;
-import android.os.Looper;
-import android.webkit.*;
-import java.security.*;
-import java.security.cert.Certificate;
-import java.util.*;
-import java.io.*;
-import java.time.Duration;
-import javax.crypto.spec.SecretKeySpec;
-import org.json.JSONObject;
-import org.junit.*;
-import org.junit.runner.RunWith;
-import org.robolectric.*;
-import org.robolectric.annotation.Config;
+import android.app.Activity;import android.content.Intent;import android.os.Looper;
+import java.security.*;import java.security.cert.Certificate;import javax.crypto.spec.SecretKeySpec;
+import java.util.*;import java.io.*;import java.net.*;import java.util.concurrent.*;
+import org.json.*;import org.junit.*;import org.junit.runner.RunWith;import org.robolectric.*;import org.robolectric.annotation.Config;
 import static org.junit.Assert.*;
-
-/** Real AccountWriter lifecycle with synthetic WebView/JS replies; no live account or measured network latency. */
+/** Native transport regression tests. Synthetic HTTP; never uses a live account. */
 @RunWith(RobolectricTestRunner.class)
 @Config(sdk=28,manifest=Config.NONE,application=android.app.Application.class)
 public class WarmWriterTest {
- static final String TOKEN="OAuth SYNTHETIC_WARM_TOKEN_12345",CLIENT="SYNTHETIC_WARM_CLIENT_12345";
- Activity activity;AccountWriter writer;final List<FakeWeb> browsers=new ArrayList<>();final List<Intent> done=new ArrayList<>();final List<String> failures=new ArrayList<>();boolean deny;
  public static class MemoryStore extends KeyStoreSpi {
   public Key engineGetKey(String a,char[] p){return new SecretKeySpec(new byte[32],"AES");}
   public Certificate[] engineGetCertificateChain(String a){return null;}public Certificate engineGetCertificate(String a){return null;}public Date engineGetCreationDate(String a){return new Date(0);}
   public void engineSetKeyEntry(String a,Key k,char[] p,Certificate[] c){}public void engineSetKeyEntry(String a,byte[] k,Certificate[] c){}public void engineSetCertificateEntry(String a,Certificate c){}public void engineDeleteEntry(String a){}
   public Enumeration<String> engineAliases(){return Collections.enumeration(Collections.singletonList("volna_session"));}public boolean engineContainsAlias(String a){return true;}public int engineSize(){return 1;}public boolean engineIsKeyEntry(String a){return true;}public boolean engineIsCertificateEntry(String a){return false;}public String engineGetCertificateAlias(Certificate c){return null;}public void engineStore(OutputStream o,char[] p){}public void engineLoad(InputStream i,char[] p){}
  }
- class FakeWeb extends WebView {
-  int loads,scripts;String url="";boolean destroyed;String lastScript="";
-  FakeWeb(){super(activity);}
-  @Override public void loadUrl(String value){loads++;url=value;getWebViewClient().onPageStarted(this,value,null);getWebViewClient().onPageFinished(this,value);}
-  @Override public String getUrl(){return url;}
-  @Override public void evaluateJavascript(String js,ValueCallback<String> callback){
-   if(js.startsWith("(window.__sc_hydration")){if(callback!=null)callback.onReceiveValue(JSONObject.quote(CLIENT));}
-   else if(js.startsWith("(function()")){scripts++;lastScript=js;}
-   else if(js.startsWith("JSON.stringify")){if(callback!=null)callback.onReceiveValue(JSONObject.quote(deny?"{\"ok\":false,\"status\":403,\"reason\":\"HTTP\"}":"{\"ok\":true,\"status\":204,\"playlist_id\":\"77\"}"));}
+ static final String TOKEN="OAuth SYNTHETIC_WARM_TOKEN_12345",CLIENT="SYNTHETIC_WARM_CLIENT_12345";
+ Activity activity;AccountWriter writer;List<Intent> done=new ArrayList<>();List<String> failures=new ArrayList<>();
+ List<Stub> calls=Collections.synchronizedList(new ArrayList<>());
+ volatile int deny=0,denyAccount=0;String errorBody="{}";boolean challengeSeen;volatile boolean block,blockWrite,wrongOwner,incomplete,missingCreateId,loseReply,changeOwner;volatile CountDownLatch entered=new CountDownLatch(1),gate=new CountDownLatch(1);
+ class Stub extends HttpURLConnection {
+  ByteArrayOutputStream body=new ByteArrayOutputStream();volatile boolean disconnected;
+  Stub(URL u){super(u);}
+  String urlPath(){return url.getPath();}
+  public void connect(){}public boolean usingProxy(){return false;}public void disconnect(){disconnected=true;if(block||(blockWrite&&!getRequestMethod().equals("GET")))gate.countDown();}
+  public OutputStream getOutputStream(){return body;}
+  public int getResponseCode()throws IOException{
+   if(block||(blockWrite&&!getRequestMethod().equals("GET"))){entered.countDown();try{gate.await();}catch(InterruptedException e){Thread.currentThread().interrupt();throw new InterruptedIOException();}if(disconnected)throw new InterruptedIOException();}
+   if(changeOwner&&url.getPath().equals("/me"))activity.getSharedPreferences("profile",0).edit().putString("id","999").commit();
+   if(loseReply&&!getRequestMethod().equals("GET"))throw new IOException("synthetic lost response");
+   return url.getPath().equals("/me")?(denyAccount>0?denyAccount:200):deny>0?deny:getRequestMethod().equals("DELETE")?204:200;
   }
-  @Override public void destroy(){destroyed=true;super.destroy();}
+  public String getContentType(){return "application/json";}public InputStream getErrorStream(){return new ByteArrayInputStream(errorBody.getBytes(java.nio.charset.StandardCharsets.UTF_8));}
+  public InputStream getInputStream(){String value=url.getPath().equals("/me")?"{\"id\":\""+(wrongOwner?"999":"123")+"\"}":getRequestMethod().equals("GET")?"{\"user_id\":123,\"track_count\":"+(incomplete?2:1)+",\"tracks\":[{\"id\":456}]}":getRequestMethod().equals("POST")?(missingCreateId?"{}":"{\"id\":77}"):"{}";return new ByteArrayInputStream(value.getBytes(java.nio.charset.StandardCharsets.UTF_8));}
  }
+ AccountWriter make(List<Intent> results){return new AccountWriter(activity,new AccountWriter.Callback(){public void complete(Intent i){results.add(i);}public void failed(int status,String reason,boolean v){challengeSeen=v;failures.add(reason+":"+status);}}){protected FastAccountApi createApi(String owner,String token,String client){return new FastAccountApi(context,owner,token,client){protected HttpURLConnection openNativeConnection(URL u)throws IOException{Stub s=new Stub(u);calls.add(s);return s;}};}};}
  @Before public void setup()throws Exception{
-  Provider provider=new Provider("VolnaSyntheticKeyStore",1.0,"Test-only in-memory key store"){};provider.put("KeyStore.AndroidKeyStore",MemoryStore.class.getName());Security.insertProviderAt(provider,1);
-  activity=Robolectric.buildActivity(Activity.class).setup().get();activity.getSharedPreferences("profile",0).edit().putString("id","123").commit();Session.put(activity,TOKEN,CLIENT);
-  writer=new AccountWriter(activity,new AccountWriter.Callback(){public void complete(Intent result){done.add(result);}public void failed(int status,String reason,boolean verification){failures.add(reason);}}){@Override protected WebView createWebView(){FakeWeb w=new FakeWeb();browsers.add(w);return w;}};
+  Provider p=new Provider("VolnaSyntheticKeyStore",1.0,"test only"){};p.put("KeyStore.AndroidKeyStore",MemoryStore.class.getName());Security.insertProviderAt(p,1);
+  activity=Robolectric.buildActivity(Activity.class).setup().get();activity.getSharedPreferences("profile",0).edit().putString("id","123").commit();Session.put(activity,TOKEN,CLIENT);android.webkit.CookieManager.getInstance().removeAllCookies(null);FastAccountApi.invalidate();writer=make(done);
  }
- @After public void cleanup(){writer.close();activity.finish();Security.removeProvider("VolnaSyntheticKeyStore");}
- private void tick(){Shadows.shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(90));}
- @Test public void warmDoesNotWriteOrReportSuccess(){writer.warm();assertEquals(1,browsers.size());assertEquals(1,browsers.get(0).loads);assertEquals(0,browsers.get(0).scripts);assertFalse(writer.busy());assertTrue(done.isEmpty());assertTrue(failures.isEmpty());}
- @Test public void secondOperationReusesOnePageAndUsesNewArguments(){writer.warm();assertTrue(writer.submit("LIKE","456","",""));tick();assertEquals(1,done.size());assertEquals("LIKE",done.get(0).getStringExtra("op"));assertTrue(writer.submit("UNLIKE","789","",""));tick();assertEquals(1,browsers.size());assertEquals(1,browsers.get(0).loads);assertEquals(2,browsers.get(0).scripts);assertEquals("UNLIKE",done.get(1).getStringExtra("op"));assertEquals("789",done.get(1).getStringExtra("track"));assertTrue(browsers.get(0).lastScript.contains("const me=await call('/me')"));}
- @Test public void duplicateTapDoesNotDoubleWrite(){assertTrue(writer.submit("LIKE","456","",""));assertFalse(writer.submit("LIKE","456","",""));tick();assertEquals(1,browsers.get(0).scripts);assertEquals(1,done.size());}
- @Test public void failureIsNotReplayedAndNextExplicitOperationStartsFresh(){writer.warm();deny=true;writer.submit("LIKE","456","","");tick();assertEquals(Arrays.asList("HTTP"),failures);assertTrue(done.isEmpty());assertEquals(1,browsers.get(0).scripts);assertTrue(browsers.get(0).destroyed);deny=false;writer.submit("UNLIKE","456","","");tick();assertEquals(2,browsers.size());assertEquals(1,done.size());}
- @Test public void closePreventsFurtherWrites(){writer.warm();writer.close();assertTrue(browsers.get(0).destroyed);assertFalse(writer.submit("LIKE","456","",""));writer.warm();assertEquals(1,browsers.size());assertTrue(done.isEmpty());}
- @Test public void ownerChangeDropsOldBrowser(){writer.warm();activity.getSharedPreferences("profile",0).edit().putString("id","999").commit();writer.warm();assertTrue(browsers.get(0).destroyed);assertEquals(2,browsers.size());assertEquals(0,browsers.get(1).scripts);}
- @Test public void signedOutWarmDoesNothing(){Session.clear(activity);writer.warm();assertTrue(browsers.isEmpty());assertTrue(done.isEmpty());}
- @Test public void idleWarmPageIsDestroyedAfterFifteenSeconds(){writer.warm();Shadows.shadowOf(Looper.getMainLooper()).idleFor(Duration.ofSeconds(16));assertTrue(browsers.get(0).destroyed);assertFalse(writer.busy());assertEquals(0,browsers.get(0).scripts);}
- @Test public void nextOperationReopensBrowserAfterIdleRelease(){writer.submit("LIKE","456","","");tick();Shadows.shadowOf(Looper.getMainLooper()).idleFor(Duration.ofSeconds(16));assertTrue(browsers.get(0).destroyed);writer.submit("UNLIKE","456","","");tick();assertEquals(2,browsers.size());assertEquals(2,done.size());}
+ void drain()throws Exception{long end=System.nanoTime()+TimeUnit.SECONDS.toNanos(5);while(done.isEmpty()&&failures.isEmpty()&&System.nanoTime()<end){Thread.sleep(5);Shadows.shadowOf(Looper.getMainLooper()).idle();}assertTrue("No callback",!done.isEmpty()||!failures.isEmpty());}
+ void next(){done.clear();failures.clear();}
+ @After public void cleanup()throws Exception{gate.countDown();writer.close();long end=System.nanoTime()+TimeUnit.SECONDS.toNanos(2);while(writer.busy()&&System.nanoTime()<end)Thread.sleep(5);activity.finish();FastAccountApi.invalidate();Security.removeProvider("VolnaSyntheticKeyStore");}
+ @Test public void warmHasNoBrowserOrNetwork(){writer.warm();assertTrue(calls.isEmpty());assertFalse(writer.busy());}
+ @Test public void likeUsesNativePutAndBoundedTimeouts()throws Exception{assertTrue(writer.submit("LIKE","456","",""));drain();assertEquals(1,done.size());assertEquals(2,calls.size());Stub put=calls.get(1);assertEquals("PUT",put.getRequestMethod());assertEquals("/users/123/track_likes/456",put.urlPath());assertTrue(put.getConnectTimeout()<=4000);assertTrue(put.getReadTimeout()<=4000);assertEquals(TOKEN,put.getRequestProperty("Authorization"));}
+ @Test public void secondLikeReusesVerifiedIdentity()throws Exception{writer.submit("LIKE","456","","");drain();next();writer.submit("UNLIKE","789","","");drain();assertEquals(3,calls.size());assertEquals("DELETE",calls.get(2).getRequestMethod());}
+ @Test public void duplicateTapDoesNotDoubleWrite()throws Exception{block=true;writer.submit("LIKE","456","","");assertTrue(entered.await(2,TimeUnit.SECONDS));assertFalse(writer.submit("LIKE","456","",""));block=false;gate.countDown();drain();assertEquals(2,calls.size());}
+ @Test public void http403NeverReplaysOrConfirms()throws Exception{deny=403;writer.submit("CREATE","456","","List");drain();assertTrue(done.isEmpty());assertEquals(Arrays.asList("HTTP:403"),failures);assertEquals(2,calls.size());}
+ @Test public void wrongSessionOwnerNeverWrites()throws Exception{wrongOwner=true;writer.submit("LIKE","456","","");drain();assertEquals(Arrays.asList("ACCOUNT_MISMATCH:0"),failures);assertEquals(1,calls.size());}
+ @Test public void createReturnsConfirmedPlaylistId()throws Exception{writer.submit("CREATE","456","","My list");drain();assertEquals("77",done.get(0).getStringExtra("playlist"));JSONObject body=new JSONObject(calls.get(1).body.toString("UTF-8")).getJSONObject("playlist");assertEquals("private",body.getString("sharing"));assertEquals("My list",body.getString("title"));}
+ @Test public void createWithoutIdIsUnknownNotSuccess()throws Exception{missingCreateId=true;writer.submit("CREATE","","","My list");drain();assertEquals(Arrays.asList("UNKNOWN_OUTCOME:0"),failures);assertTrue(done.isEmpty());}
+ @Test public void addPreservesExistingTracks()throws Exception{writer.submit("ADD","789","77","");drain();assertEquals(3,calls.size());JSONArray ids=new JSONObject(calls.get(2).body.toString("UTF-8")).getJSONObject("playlist").getJSONArray("tracks");assertEquals(456,ids.getInt(0));assertEquals(789,ids.getInt(1));}
+ @Test public void addExistingTrackDoesNotWrite()throws Exception{writer.submit("ADD","456","77","");drain();assertEquals(2,calls.size());assertEquals(1,done.size());}
+ @Test public void incompletePlaylistIsNeverOverwritten()throws Exception{incomplete=true;writer.submit("ADD","789","77","");drain();assertTrue(done.isEmpty());assertEquals(2,calls.size());}
+ @Test public void closeSuppressesLateCallbacks()throws Exception{block=true;writer.submit("LIKE","456","","");assertTrue(entered.await(2,TimeUnit.SECONDS));writer.close();gate.countDown();Thread.sleep(50);Shadows.shadowOf(Looper.getMainLooper()).idle();assertTrue(done.isEmpty());assertTrue(failures.isEmpty());assertFalse(writer.submit("LIKE","456","",""));}
+ @Test public void notificationAndScreenAreSerialized()throws Exception{AccountWriter other=make(new ArrayList<>());try{block=true;writer.submit("LIKE","456","","");assertTrue(entered.await(2,TimeUnit.SECONDS));assertFalse(other.submit("UNLIKE","456","",""));block=false;gate.countDown();drain();}finally{other.close();}}
+ @Test public void timeoutDoesNotWaitSixtySeconds()throws Exception{block=true;writer.submit("LIKE","456","","");assertTrue(entered.await(2,TimeUnit.SECONDS));Shadows.shadowOf(Looper.getMainLooper()).idleFor(java.time.Duration.ofSeconds(10));assertEquals(Arrays.asList("REQUEST_TIMEOUT:0"),failures);assertTrue(done.isEmpty());gate.countDown();}
+ @Test public void logoutRejectsWriteBeforeNetwork()throws Exception{Session.clear(activity);writer.submit("LIKE","456","","");drain();assertEquals(Arrays.asList("AUTH_REQUIRED:0"),failures);assertTrue(calls.isEmpty());}
+ @Test public void changedAccountBetweenVerifyAndWriteStopsMutation()throws Exception{changeOwner=true;writer.submit("LIKE","456","","");drain();assertEquals(Arrays.asList("ACCOUNT_MISMATCH:0"),failures);assertEquals(1,calls.size());}
+ @Test public void lostCreateResponseIsNotReplayed()throws Exception{loseReply=true;writer.submit("CREATE","","","List");drain();assertEquals(Arrays.asList("UNKNOWN_OUTCOME:0"),failures);assertEquals(2,calls.size());assertTrue(done.isEmpty());}
+ @Test public void rateLimitFailsWithoutRetry()throws Exception{deny=429;writer.submit("LIKE","456","","");drain();assertEquals(Arrays.asList("HTTP:429"),failures);assertEquals(2,calls.size());}
+ @Test public void tokenChangeInvalidatesIdentityCache()throws Exception{writer.submit("LIKE","456","","");drain();next();Session.put(activity,"OAuth SYNTHETIC_REPLACEMENT_12345",CLIENT);writer.submit("UNLIKE","456","","");drain();assertEquals(4,calls.size());assertEquals("/me",calls.get(2).urlPath());}
+ @Test public void writeTimeoutReportsUnknownAndDisconnects()throws Exception{blockWrite=true;writer.submit("CREATE","","","List");assertTrue(entered.await(2,TimeUnit.SECONDS));Shadows.shadowOf(Looper.getMainLooper()).idleFor(java.time.Duration.ofSeconds(10));assertEquals(Arrays.asList("UNKNOWN_OUTCOME:0"),failures);assertTrue(done.isEmpty());long end=System.nanoTime()+TimeUnit.SECONDS.toNanos(2);while(!calls.get(1).disconnected&&System.nanoTime()<end)Thread.sleep(5);assertTrue(calls.get(1).disconnected);gate.countDown();Thread.sleep(20);Shadows.shadowOf(Looper.getMainLooper()).idle();assertEquals(1,failures.size());assertTrue(done.isEmpty());}
+ @Test public void account403IsNotReportedAsRejectedWrite()throws Exception{denyAccount=403;writer.submit("LIKE","456","","");drain();assertEquals(Arrays.asList("ACCOUNT_FORBIDDEN:403"),failures);assertEquals(1,calls.size());assertTrue(writer.diagnostic().contains("stage=READ_ACCOUNT; endpoint=ACCOUNT"));assertTrue(done.isEmpty());}
+ @Test public void playlistRead403NeverIssuesPut()throws Exception{deny=403;writer.submit("ADD","789","77","");drain();assertEquals(Arrays.asList("PLAYLIST_FORBIDDEN:403"),failures);assertEquals(2,calls.size());assertTrue(writer.diagnostic().contains("stage=READ_PLAYLIST; endpoint=PLAYLIST"));}
+ @Test public void write403IncludesOnlyWhitelistedRefusal()throws Exception{deny=403;errorBody="{\"error\":\"insufficient_scope\",\"secret\":\"DO_NOT_LOG_RESPONSE_SECRET\"}";writer.submit("LIKE","456","","");drain();assertTrue(writer.diagnostic().contains("stage=WRITE; endpoint=TRACK_LIKE"));assertTrue(writer.diagnostic().contains("refusal=insufficient_scope"));assertFalse(writer.diagnostic().contains("DO_NOT_LOG_RESPONSE_SECRET"));assertFalse(writer.diagnostic().contains(TOKEN));assertFalse(writer.diagnostic().contains(CLIENT));}
+ @Test public void validProviderChallengeIsSignaledNotOpenedOrRetried()throws Exception{deny=403;errorBody="{\"url\":\"https://geo.captcha-delivery.com/captcha/?id=SYNTHETIC\"}";writer.submit("LIKE","456","","");drain();assertTrue(challengeSeen);assertEquals(2,calls.size());assertTrue(done.isEmpty());assertTrue(writer.diagnostic().contains("challenge=true"));assertFalse(writer.diagnostic().contains("https://"));}
+ @Test public void arbitrary403UrlIsNotAChallenge()throws Exception{deny=403;errorBody="{\"url\":\"https://example.invalid/captcha\"}";writer.submit("LIKE","456","","");drain();assertFalse(challengeSeen);assertTrue(writer.diagnostic().contains("challenge=false"));}
+ @Test public void nativeApiUsesExistingScopedCookiesAndRealSavedAgent()throws Exception{android.webkit.CookieManager.getInstance().setCookie("https://api-v2.soundcloud.com/","datadome=SYNTHETIC_COOKIE; Secure; Path=/");Session.rememberBrowser(activity,"SYNTHETIC_REAL_BROWSER_AGENT");writer.submit("LIKE","456","","");drain();assertEquals("datadome=SYNTHETIC_COOKIE",calls.get(1).getRequestProperty("Cookie"));assertEquals("SYNTHETIC_REAL_BROWSER_AGENT",calls.get(1).getRequestProperty("User-Agent"));assertFalse(writer.diagnostic().contains("SYNTHETIC_COOKIE"));}
+ @Test public void changedCookiesInvalidateVerifiedIdentity()throws Exception{writer.submit("LIKE","456","","");drain();next();android.webkit.CookieManager.getInstance().setCookie("https://api-v2.soundcloud.com/","datadome=SYNTHETIC_CHANGED_COOKIE; Secure; Path=/");writer.submit("UNLIKE","456","","");drain();assertEquals(4,calls.size());assertEquals("/me",calls.get(2).urlPath());}
+ @Test public void cookiesAreNeverSentToOtherHosts()throws Exception{android.webkit.CookieManager.getInstance().setCookie("https://api-v2.soundcloud.com/","datadome=SYNTHETIC_COOKIE; Secure; Path=/");FastAccountApi api=new FastAccountApi(activity,"123",TOKEN,CLIENT);Stub cdn=new Stub(new URL("https://cf-media.sndcdn.com/track"));api.prepareApiConnection(cdn);assertNull(cdn.getRequestProperty("Cookie"));Stub official=new Stub(new URL("https://api.soundcloud.com/me"));api.prepareApiConnection(official);assertNull(official.getRequestProperty("Cookie"));}
+ @Test public void browserAgentRejectsHeaderInjection(){Session.rememberBrowser(activity,"GOOD_AGENT");Session.rememberBrowser(activity,"evil\r\nCookie: bad");assertEquals("GOOD_AGENT",Session.browserAgent(activity));}
 
- @Test public void idleRendererLossIsHandledWithoutCrashingHost(){writer.warm();FakeWeb browser=browsers.get(0);assertTrue(browser.getWebViewClient().onRenderProcessGone(browser,null));assertTrue(browser.destroyed);assertTrue(failures.isEmpty());}
-
- @Test public void createAndAddReuseWarmBrowser(){writer.warm();writer.submit("CREATE","456","","My list");tick();writer.submit("ADD","789","77","");tick();assertEquals(1,browsers.size());assertEquals(1,browsers.get(0).loads);assertEquals(2,done.size());assertEquals("CREATE",done.get(0).getStringExtra("op"));assertEquals("ADD",done.get(1).getStringExtra("op"));assertTrue(browsers.get(0).lastScript.contains("'77'")||browsers.get(0).lastScript.contains("\"77\""));}
- @Test public void memoryPressureReleasesIdleButNotBusyWriter(){writer.warm();FakeWeb w=browsers.get(0);writer.releaseIdle();assertTrue(w.destroyed);writer.submit("LIKE","456","","");FakeWeb busy=browsers.get(1);writer.releaseIdle();assertFalse(busy.destroyed);tick();assertEquals(1,done.size());writer.releaseIdle();assertTrue(busy.destroyed);}
-
- @Test public void detachedNotificationWriterUsesSameConfirmedTransport(){List<Intent> results=new ArrayList<>();AccountWriter headless=new AccountWriter(activity.getApplicationContext(),new AccountWriter.Callback(){public void complete(Intent result){results.add(result);}public void failed(int status,String reason,boolean v){fail(reason);}}){protected WebView createWebView(){FakeWeb w=new FakeWeb();browsers.add(w);return w;}};try{assertTrue(headless.submit("LIKE","456","",""));tick();assertEquals(1,results.size());assertNull(browsers.get(0).getParent());assertEquals(1,browsers.get(0).scripts);}finally{headless.close();}}
- @Test public void foregroundAndNotificationWritesAreSerialized(){AccountWriter other=new AccountWriter(activity.getApplicationContext(),new AccountWriter.Callback(){public void complete(Intent result){}public void failed(int s,String r,boolean v){}}){protected WebView createWebView(){FakeWeb w=new FakeWeb();browsers.add(w);return w;}};try{assertTrue(writer.submit("LIKE","456","",""));assertFalse(other.submit("UNLIKE","456","",""));tick();assertTrue(other.submit("UNLIKE","456","",""));tick();assertEquals(2,browsers.size());}finally{other.close();}}
+ @Test public void issuedChallengeIsPassedPrivatelyToVerificationScreen()throws Exception{deny=403;errorBody="{\"url\":\"https://geo.captcha-delivery.com/captcha/?SYNTHETIC_PRIVATE_URL\"}";writer.submit("LIKE","456","","");drain();Intent intent=writer.verificationIntent();assertNotNull(intent);assertEquals("https://geo.captcha-delivery.com/captcha/?SYNTHETIC_PRIVATE_URL",intent.getStringExtra("challengeUrl"));assertEquals(NativeVerificationActivity.class.getName(),intent.getComponent().getClassName());assertFalse(intent.hasExtra("op"));assertFalse(writer.diagnostic().contains("SYNTHETIC_PRIVATE_URL"));writer.close();assertNull(writer.verificationIntent());}
+ @Test public void staleChallengeIsNotReused()throws Exception{deny=403;errorBody="{\"url\":\"https://geo.captcha-delivery.com/captcha/?SYNTHETIC\"}";writer.submit("LIKE","456","","");drain();assertNotNull(writer.verificationIntent());Shadows.shadowOf(Looper.getMainLooper()).idleFor(java.time.Duration.ofMinutes(6));assertNull(writer.verificationIntent());}
 
 }

@@ -18,6 +18,7 @@ import java.util.HashSet;
  * Selected URLs use OfflineVault records; cache manifests/index stay in app-private storage.
  * Playback is cache-only.
  */
+@androidx.annotation.OptIn(markerClass = androidx.media3.common.util.UnstableApi.class)
 final class ClearStreamCache {
  interface Check {void run()throws IOException;}
  static final class Result {

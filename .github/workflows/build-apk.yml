@@ -70,6 +70,7 @@ jobs:
 
       - name: Build signed release APK
         env:
+          SOUNDFLOW_SOURCE_URL: ${{ github.server_url }}/${{ github.repository }}/tree/${{ github.sha }}
           SOUNDFLOW_STORE_PASSWORD: ${{ secrets.SOUNDFLOW_STORE_PASSWORD }}
           SOUNDFLOW_KEY_ALIAS: ${{ secrets.SOUNDFLOW_KEY_ALIAS }}
           SOUNDFLOW_KEY_PASSWORD: ${{ secrets.SOUNDFLOW_KEY_PASSWORD }}

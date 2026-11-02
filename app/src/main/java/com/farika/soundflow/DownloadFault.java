@@ -8,7 +8,7 @@ public final class DownloadFault {
   if(x instanceof EOFException)return new DownloadFault("INCOMPLETE_FILE",true);
   if(x instanceof javax.net.ssl.SSLHandshakeException||x instanceof javax.net.ssl.SSLPeerUnverifiedException)return new DownloadFault("TLS",false);
   if(x instanceof SocketTimeoutException||x instanceof UnknownHostException||x instanceof ConnectException||x instanceof SocketException)return new DownloadFault("NETWORK",true);
-  if(x instanceof androidx.media3.datasource.HttpDataSource.InvalidResponseCodeException){int s=((androidx.media3.datasource.HttpDataSource.InvalidResponseCodeException)x).responseCode;return new DownloadFault("CDN_HTTP_"+s,s==408||s==429||s>=500||s==404||s==410);}
+  if(x instanceof androidx.media3.datasource.HttpDataSource.InvalidResponseCodeException){int s=((androidx.media3.datasource.HttpDataSource.InvalidResponseCodeException)x).responseCode;return new DownloadFault("CDN_HTTP_"+s,s==401||s==408||s==429||s>=500||s==404||s==410);}
  }
  String m=e.getMessage()==null?"":e.getMessage();
  if(m.contains("Недостаточно памяти")||m.contains("ENOSPC"))return new DownloadFault("STORAGE",false);

@@ -1,13 +1,14 @@
 plugins { id 'com.android.application' }
 // Release credentials stay outside version control. Debug uses the Android SDK debug key.
 def releaseStore = System.getenv('SOUNDFLOW_KEYSTORE')
+def sourceUrl = providers.gradleProperty('soundflowSourceUrl').orElse(providers.environmentVariable('SOUNDFLOW_SOURCE_URL')).getOrElse('')
 android {
     namespace 'com.farika.soundflow'
     buildFeatures { buildConfig true }
     compileSdk 35
     buildToolsVersion '35.0.0'
-    defaultConfig { applicationId 'com.farika.soundflow'; minSdk 26; targetSdk 35; versionCode 23; versionName '1.0.0'; testInstrumentationRunner 'com.farika.soundflow.LabSmoke' }
-    testOptions { unitTests.all { systemProperty "robolectric.dependency.repo.url", "https://repo.maven.apache.org/maven2" } }
+    defaultConfig { applicationId 'com.farika.soundflow'; minSdk 26; targetSdk 35; versionCode 39; versionName '1.1.0'; buildConfigField 'String', 'SOURCE_URL', groovy.json.JsonOutput.toJson(sourceUrl); testInstrumentationRunner 'com.farika.soundflow.LabSmoke' }
+    testOptions { unitTests.includeAndroidResources = true; unitTests.all { systemProperty "robolectric.dependency.repo.url", "https://repo.maven.apache.org/maven2"; systemProperty "soundflow.previewDir", System.getProperty("soundflow.previewDir", file("build/visual-previews").absolutePath) } }
     compileOptions { sourceCompatibility JavaVersion.VERSION_1_8; targetCompatibility JavaVersion.VERSION_1_8 }
     signingConfigs {
         if (releaseStore) {
@@ -20,11 +21,13 @@ android {
         }
     }
     buildTypes {
-        debug { debuggable true }
+        debug { debuggable true; applicationIdSuffix providers.gradleProperty('soundflowPreviewSuffix').orElse('.check113').get(); versionNameSuffix '-preview'; manifestPlaceholders = [previewLabel: providers.gradleProperty('soundflowPreviewLabel').orElse('SoundFlow Check').get()] }
         release { debuggable false; minifyEnabled false; if (releaseStore) signingConfig signingConfigs.releaseKey }
     }
 }
 dependencies {
+    implementation 'androidx.annotation:annotation:1.9.1'
+    implementation 'androidx.annotation:annotation-experimental:1.4.1'
     testImplementation 'junit:junit:4.13.2'
     testImplementation 'org.robolectric:robolectric:4.14.1'
     implementation 'androidx.media3:media3-exoplayer:1.5.1'

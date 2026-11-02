@@ -33,7 +33,7 @@ public final class DownloadSync {
     activeId="";db.status(owner,id,ready+" / "+tracks.size()+" сохранено · недоступно: "+failed);
    }
    db.active(owner,id,false);String summary=transferring[0]?name+": "+ready+" / "+tracks.size()+" сохранено"+(failed>0?". Не сохранено: "+failed+". Причины — в разделе «Загрузки».":". Готово."):"Проверено без скачивания: "+ready+" / "+tracks.size()+" на устройстве"+(failed>0?" · ожидают повтора: "+failed:"");db.status(owner,id,summary);if(transferring[0])announce(c,summary);return summary;
-   }catch(Exception e){if(e instanceof InterruptedIOException||e instanceof InterruptedException){if(!activeId.isEmpty())db.state(owner,id,activeId,AutoDownloadGate.current(owner,id,gate)?"PENDING":"CANCELLED","");db.status(owner,id,"Приостановлено. Готовые треки и очередь сохранены.");}else if(e instanceof ScApi.ApiError)db.status(owner,id,"HTTP "+((ScApi.ApiError)e).status+". Список и очередь сохранены.");else db.status(owner,id,"Не завершено: проверьте сеть, память и доступ.");throw e;}
+   }catch(Exception e){if(e instanceof InterruptedIOException||e instanceof InterruptedException){if(!activeId.isEmpty())db.state(owner,id,activeId,AutoDownloadGate.current(owner,id,gate)?"PENDING":"CANCELLED","");db.status(owner,id,"Приостановлено. Готовые треки и очередь сохранены.");}else if(e instanceof ScApi.ApiError)db.status(owner,id,((ScApi.ApiError)e).status==401?"Сессия SoundCloud истекла. Войдите снова и нажмите «Продолжить». Список и готовые треки сохранены.":"HTTP "+((ScApi.ApiError)e).status+". Список и очередь сохранены.");else db.status(owner,id,"Не завершено: проверьте сеть, память и доступ.");throw e;}
   }finally{try{source.finished();}finally{if(transferring[0])DownloadActivityState.end(owner);lock.unlock();}}
  }
 }

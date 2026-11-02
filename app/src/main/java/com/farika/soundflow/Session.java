@@ -24,6 +24,9 @@ public final class Session {
   String value=Base64.encodeToString(cipher.getIV(),Base64.NO_WRAP)+":"+Base64.encodeToString(cipher.doFinal(token.getBytes("UTF-8")),Base64.NO_WRAP);
   if(!c.getSharedPreferences("session",0).edit().putString("encrypted",value).putString("client",client.matches("[A-Za-z0-9_-]{16,256}")?client:"").commit())throw new Exception("Не удалось сохранить сессию");
  }
+ /** Non-secret actual WebView UA, saved only when a visible browser is opened. */
+ public static void rememberBrowser(Context c,String agent){if(agent!=null&&agent.length()<=1024&&!agent.contains("\r")&&!agent.contains("\n"))c.getSharedPreferences("session",0).edit().putString("browserAgent",agent).apply();}
+ public static String browserAgent(Context c){return c.getSharedPreferences("session",0).getString("browserAgent","");}
  public static String client(Context c){return c.getSharedPreferences("session",0).getString("client","");}
  public static void migrateClient(Context c){android.content.SharedPreferences p=c.getSharedPreferences("session",0);if(!p.contains("client")&&!get(c).isEmpty()){String id=c.getSharedPreferences("web_config",0).getString("id","");p.edit().putString("client",id.matches("[A-Za-z0-9_-]{16,256}")?id:"").apply();}}
  public static String get(Context c){try{

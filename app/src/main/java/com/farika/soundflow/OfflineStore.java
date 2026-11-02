@@ -19,6 +19,7 @@ import org.json.*;
 
 /** Fail-closed offline store. Protected audio remains encrypted; Android's CDM retains its keys.
  * Clear playback streams are cached privately, independently of original-file downloads. */
+@androidx.annotation.OptIn(markerClass = androidx.media3.common.util.UnstableApi.class)
 public class OfflineStore {
  public interface Progress {void update(int percent);boolean cancelled();}
  private static final AtomicInteger EPOCH=new AtomicInteger();

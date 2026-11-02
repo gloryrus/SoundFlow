@@ -1,0 +1,6 @@
+package com.farika.soundflow;
+import android.app.Application;import android.content.Context;import android.graphics.*;import android.graphics.drawable.Drawable;import java.io.*;import org.junit.*;import org.junit.runner.RunWith;import org.robolectric.*;import org.robolectric.annotation.*;import static org.junit.Assert.*;
+@RunWith(RobolectricTestRunner.class) @GraphicsMode(GraphicsMode.Mode.NATIVE) @Config(sdk=28,application=Application.class)
+public class LauncherIcon110Test {
+ @Test public void actualForegroundIsBlueAndFitsSafeZone() throws Exception {Context c=RuntimeEnvironment.getApplication();Drawable d=c.getDrawable(R.drawable.ic_launcher_foreground);assertNotNull(d);Bitmap b=Bitmap.createBitmap(540,540,Bitmap.Config.ARGB_8888);Canvas cv=new Canvas(b);cv.drawColor(0xff0b1018);d.setBounds(0,0,540,540);d.draw(cv);assertEquals(0xff83b4ff,b.getPixel(270,270));assertEquals(0xff0b1018,b.getPixel(50,270));assertEquals(0xff0b1018,b.getPixel(490,270));File dir=new File(System.getProperty("soundflow.previewDir"));assertTrue(dir.exists()||dir.mkdirs());try(FileOutputStream out=new FileOutputStream(new File(dir,"launcher-blue.png"))){assertTrue(b.compress(Bitmap.CompressFormat.PNG,100,out));}b.recycle();}
+}

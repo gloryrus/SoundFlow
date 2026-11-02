@@ -1,6 +1,6 @@
 # Автоматическая публикация SoundFlow
 
-Этот workflow заменяет `.github/workflows/build-apk.yml`. Код приложения не меняется. Исправление SDK включено: setup-android устанавливает platform-tools, не удалённый пакет tools. Сборка работает на Ubuntu24.04 с Java21/SDK35.
+Workflow находится в `.github/workflows/build-apk.yml`. Исправление SDK включено: setup-android устанавливает platform-tools, не удалённый пакет tools. Сборка работает на Ubuntu24.04 с Java21/SDK35.
 
 ## Обычный выпуск
 
@@ -12,7 +12,7 @@
 
 ## Подпись
 
-Используются уже настроенные Repository secrets: SOUNDFLOW_KEYSTORE_BASE64, SOUNDFLOW_STORE_PASSWORD, SOUNDFLOW_KEY_ALIAS, SOUNDFLOW_KEY_PASSWORD. Ключ не создаётся заново. Не удаляйте ключ или Secrets при уборке истории. Успешные предыдущие сборки уже показали, что ваша подпись работает.
+Используются уже настроенные Repository secrets: SOUNDFLOW_KEYSTORE_BASE64, SOUNDFLOW_STORE_PASSWORD, SOUNDFLOW_KEY_ALIAS, SOUNDFLOW_KEY_PASSWORD. Ключ не создаётся заново. Не удаляйте ключ или Secrets при уборке истории. Для совместимых обновлений используйте тот же ключ.
 
 ## Уже занятая версия
 
@@ -25,3 +25,6 @@
 Нужны разрешённые Actions и возможность job publish получить contents:write; правила организации могут ограничивать эти разрешения. Публикация использует штатный github.token, отдельный PAT не нужен.
 
 CI проверен локально по YAML/shell/Python и моделям публикации; в вашем GitHub с вашими Secrets ещё не запускался. Эта настройка не стирает старые коммиты/теги и не меняет приложение автоматически. Переписывание Git-истории — отдельная операция и не требуется для работы автопубликации.
+
+## Исходники в приложении
+SOUNDFLOW_SOURCE_URL автоматически получает ссылку на текущий repository и точный commit. Кнопка «Исходники SoundFlow» появляется в экране лицензий. Никакие секреты в эту ссылку не включаются.

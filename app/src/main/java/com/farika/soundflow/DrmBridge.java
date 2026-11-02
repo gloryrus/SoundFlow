@@ -14,6 +14,7 @@ import java.util.*;
 /** Android's own CDM owns keys. Only genuine challenges/responses are exchanged with the service.
  * Reference: KittyTune's Media3/FrameworkMediaDrm integration (GPL-3.0); see THIRD-PARTY-NOTICES.
  * No device certificates, clear keys, server relay, decryption or replacement audio. */
+@androidx.annotation.OptIn(markerClass = androidx.media3.common.util.UnstableApi.class)
 public final class DrmBridge {
  private DrmBridge(){}
  public static boolean supported(){return FrameworkMediaDrm.isCryptoSchemeSupported(C.WIDEVINE_UUID);}

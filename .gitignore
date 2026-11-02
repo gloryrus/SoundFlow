@@ -1,18 +1,27 @@
+# Gradle, Android Studio and local SDK settings
 .gradle/
 **/build/
 dist/
 local.properties
+.idea/
+*.iml
+
+# Signing keys and local secrets — never commit real credentials
 signing-private/
+keystore.properties
 *.jks
 *.keystore
 *.p12
-*.apk
-*.aab
-# Public synthetic TLS fixture used only by instrumentation tests
-!app/src/androidTest/assets/transport-test.p12
+*.pfx
+*.pk8
+*.pem
+*.key
 .env
 .env.*
 !.env.example
+
+# Generated packages and operating-system files
+*.apk
+*.aab
 .DS_Store
-*.iml
-.idea/
+Thumbs.db

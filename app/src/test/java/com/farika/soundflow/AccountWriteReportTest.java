@@ -1,0 +1,10 @@
+package com.farika.soundflow;
+import org.json.*;import org.junit.*;import org.junit.runner.RunWith;import org.robolectric.*;import org.robolectric.annotation.Config;import static org.junit.Assert.*;
+@RunWith(RobolectricTestRunner.class) @Config(sdk=28,manifest=Config.NONE,application=android.app.Application.class)
+public class AccountWriteReportTest {
+ @Test public void formatsWriteWithoutCredentials()throws Exception{JSONObject d=new JSONObject("{\"stage\":\"WRITE_UNLIKE\",\"method\":\"DELETE\",\"http\":403,\"writeCalls\":1,\"readCalls\":0,\"apiCalls\":1,\"responses\":1,\"totalMs\":34,\"identityCache\":true,\"token\":\"SECRET_TOKEN\",\"url\":\"SECRET_URL\"}");String s=AccountWriteReport.render(d);assertTrue(s.contains("stage=WRITE_UNLIKE"));assertTrue(s.contains("writeCalls=1"));assertTrue(s.contains("identityCache=true"));assertFalse(s.contains("SECRET"));}
+ @Test public void arbitraryStageMethodAndKindAreNeverEchoed()throws Exception{JSONObject d=new JSONObject().put("stage","SECRET_STAGE").put("method","SECRET_METHOD").put("events",new JSONArray().put(new JSONObject().put("stage","SECRET_PATH").put("method","SECRET_METHOD").put("kind","SECRET_BODY")));String s=AccountWriteReport.render(d);assertFalse(s.contains("SECRET"));assertTrue(s.contains("UNKNOWN"));}
+ @Test public void countersAreBounded()throws Exception{String s=AccountWriteReport.render(new JSONObject().put("apiCalls",99999999).put("writeCalls",-10).put("totalMs",99999999));assertTrue(s.contains("apiCalls=1000"));assertTrue(s.contains("writeCalls=-1"));assertTrue(s.contains("totalMs=600000"));}
+ @Test public void missingReportIsExplicit(){assertEquals("stage=UNOBSERVED",AccountWriteReport.render(null));}
+ @Test public void onlyFourEventsAreRendered()throws Exception{JSONArray a=new JSONArray();for(int i=0;i<8;i++)a.put(new JSONObject().put("stage","READ_ACCOUNT").put("method","GET").put("http",200).put("ms",i).put("kind","JSON"));String s=AccountWriteReport.render(new JSONObject().put("events",a));assertEquals(4,s.split("/GET:",-1).length-1);}
+}

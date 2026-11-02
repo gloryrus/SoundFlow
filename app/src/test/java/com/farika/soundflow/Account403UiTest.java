@@ -1,0 +1,23 @@
+package com.farika.soundflow;
+import android.app.*;import android.content.*;import android.os.*;
+import java.lang.reflect.Method;
+import org.junit.*;import org.junit.runner.RunWith;import org.robolectric.*;import org.robolectric.annotation.Config;import org.robolectric.android.controller.ActivityController;import org.robolectric.shadows.*;
+import static org.junit.Assert.*;
+@RunWith(RobolectricTestRunner.class)
+@Config(sdk=28,application=android.app.Application.class)
+public class Account403UiTest {
+ LibraryUi163Test fixture=new LibraryUi163Test();ActivityController<FakeMain> controller;FakeMain activity;
+ public static class FakeMain extends LibraryUi163Test.FakeMain {
+  AccountWriter.Callback failureCallback;int submits;
+  protected AccountWriter createAccountWriter(AccountWriter.Callback callback){failureCallback=callback;return new AccountWriter(this,callback){public boolean submit(String op,String id,String list,String title){submits++;return true;}protected Intent verificationIntent(){return new Intent(context,NativeVerificationActivity.class).putExtra("owner","123").putExtra("challengeUrl","https://geo.captcha-delivery.com/captcha/?SYNTHETIC").putExtra("issuedAt",android.os.SystemClock.elapsedRealtime()).putExtra("agent","SYNTHETIC_AGENT");}public String diagnostic(){return "transport=native; stage=READ_ACCOUNT; endpoint=ACCOUNT; refusal=UNSPECIFIED";}};}
+ }
+ @Before public void setup()throws Exception{fixture.setup();Bundle b=new Bundle();b.putString("process",SoundFlowApplication.PROCESS);b.putString("page","library");b.putString("filter","likes");b.putString("playlistId","");b.putString("playlist","Test");controller=Robolectric.buildActivity(FakeMain.class).create(b);activity=controller.get();fixture.waitFor(activity);Method m=MainActivity.class.getDeclaredMethod("accountOperation",String.class,String.class,String.class,String.class);m.setAccessible(true);m.invoke(activity,"LIKE","456","","");}
+ @After public void cleanup(){if(controller!=null)controller.destroy();fixture.cleanup();}
+ @Test public void generic403DoesNotSwitchToBrowserWrites(){activity.failureCallback.failed(403,"HTTP",false);AlertDialog d=ShadowAlertDialog.getLatestAlertDialog();assertEquals(android.view.View.GONE,d.getButton(AlertDialog.BUTTON_POSITIVE).getVisibility());assertEquals(1,activity.submits);assertNull(Shadows.shadowOf(activity).getNextStartedActivity());}
+
+ @Test public void failedIdentityIsNotCalledFailedWrite(){activity.failureCallback.failed(403,"ACCOUNT_FORBIDDEN",false);AlertDialog d=ShadowAlertDialog.getLatestAlertDialog();String message=Shadows.shadowOf(d).getMessage().toString();assertTrue(message.contains("Запрос изменения не отправлялся"));assertTrue(message.contains("stage=READ_ACCOUNT"));assertTrue(message.contains("endpoint=ACCOUNT"));}
+ @Test public void safeDiagnosticCanBeCopied(){activity.failureCallback.failed(403,"ACCOUNT_FORBIDDEN",false);AlertDialog d=ShadowAlertDialog.getLatestAlertDialog();assertEquals("Скопировать отчёт",d.getButton(AlertDialog.BUTTON_NEUTRAL).getText().toString());d.getButton(AlertDialog.BUTTON_NEUTRAL).performClick();Shadows.shadowOf(Looper.getMainLooper()).idle();ClipboardManager cm=activity.getSystemService(ClipboardManager.class);String text=cm.getPrimaryClip().getItemAt(0).getText().toString();assertTrue(text.contains("HTTP 403"));assertTrue(text.contains("endpoint=ACCOUNT"));assertFalse(text.contains("SYNTHETIC_UI163_TOKEN"));}
+ @Test public void providerChallengeOpensVerificationOnlyNotBrowserWriter(){activity.failureCallback.failed(403,"HTTP",true);AlertDialog d=ShadowAlertDialog.getLatestAlertDialog();d.getButton(AlertDialog.BUTTON_POSITIVE).performClick();Shadows.shadowOf(Looper.getMainLooper()).idle();ShadowActivity.IntentForResult started=Shadows.shadowOf(activity).getNextStartedActivityForResult();assertNotNull(started);assertEquals(NativeVerificationActivity.class.getName(),started.intent.getComponent().getClassName());assertFalse(started.intent.hasExtra("op"));assertFalse(started.intent.hasExtra("track"));assertEquals(1,activity.submits);}
+ @Test public void verificationReturnDoesNotLikeTrackOrReplay(){activity.onActivityResult(72,Activity.RESULT_OK,new Intent().putExtra("verificationOnly",true).putExtra("owner","123"));assertEquals(1,activity.submits);activity.failureCallback.failed(403,"HTTP",false);AlertDialog d=ShadowAlertDialog.getLatestAlertDialog();d.getButton(AlertDialog.BUTTON_NEUTRAL).performClick();Shadows.shadowOf(Looper.getMainLooper()).idle();String report=activity.getSystemService(ClipboardManager.class).getPrimaryClip().getItemAt(0).getText().toString();assertTrue(report.contains("lastVerification=PROVIDER_RESPONSE_RECEIVED"));assertFalse(report.contains("geo.captcha-delivery.com"));}
+
+}
