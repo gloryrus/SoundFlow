@@ -2,7 +2,27 @@
   "version": "2.0.0",
   "tasks": [
     {
-      "label": "SoundFlow: Build APK",
+      "label": "SoundFlow: Build release",
+      "type": "shell",
+      "command": "./gradlew",
+      "windows": {
+        "command": ".\\gradlew.bat"
+      },
+      "args": [
+        "--no-daemon",
+        "assembleRelease"
+      ],
+      "options": {
+        "cwd": "${workspaceFolder}"
+      },
+      "problemMatcher": [],
+      "group": {
+        "kind": "build",
+        "isDefault": true
+      }
+    },
+    {
+      "label": "SoundFlow: Build debug APK",
       "type": "shell",
       "command": "./gradlew",
       "windows": {
@@ -16,10 +36,7 @@
         "cwd": "${workspaceFolder}"
       },
       "problemMatcher": [],
-      "group": {
-        "kind": "build",
-        "isDefault": true
-      }
+      "group": "build"
     },
     {
       "label": "SoundFlow: Test",
@@ -35,23 +52,11 @@
       "options": {
         "cwd": "${workspaceFolder}"
       },
-      "problemMatcher": []
-    },
-    {
-      "label": "SoundFlow: Build release",
-      "type": "shell",
-      "command": "./gradlew",
-      "windows": {
-        "command": ".\\gradlew.bat"
-      },
-      "args": [
-        "--no-daemon",
-        "assembleRelease"
-      ],
-      "options": {
-        "cwd": "${workspaceFolder}"
-      },
-      "problemMatcher": []
+      "problemMatcher": [],
+      "group": {
+        "kind": "test",
+        "isDefault": true
+      }
     },
     {
       "label": "SoundFlow: Clean",

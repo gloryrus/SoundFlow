@@ -1,35 +1,35 @@
-# Сборка SoundFlow 1.0.1
+# Сборка SoundFlow 1.2.0
 
 ## На компьютере в VS Code
-1. Распакуйте архив и откройте папку SoundFlow, в которой лежит gradlew.bat.
-2. Нужны JDK 21 (JAVA_HOME), Android SDK 35 и build-tools 35.0.0. Путь SDK задайте через ANDROID_HOME либо локальный local.properties: sdk.dir=путь-к-SDK. На Windows в local.properties удобнее прямые слеши C:/Users/.../Android/Sdk.
-3. Нажмите Ctrl+Shift+B: задача SoundFlow: Build APK запускает assembleDebug.
-4. Результат: app/build/outputs/apk/debug/app-debug.apk. Первая сборка скачивает Gradle и зависимости.
+1. Откройте папку `SoundFlow`, в которой лежит `gradlew.bat`.
+2. Нужны JDK 17 или 21 (`JAVA_HOME`), Android SDK 35 и `build-tools 35.0.0`. Путь к SDK задайте через `ANDROID_HOME` либо локальный `local.properties`: `sdk.dir=путь-к-SDK` (на Windows используйте прямые слеши `C:/Users/.../Android/Sdk`).
+3. Нажмите `Ctrl+Shift+B`: задача сборки по умолчанию **`SoundFlow: Build release`** запускает `assembleRelease`.
+4. Результат: `app/build/outputs/apk/release/`. Для отладочной сборки (`app/build/outputs/apk/debug/app-debug.apk`) доступна задача **`SoundFlow: Build debug APK`**.
 
 В терминале PowerShell из корня проекта:
 ```powershell
-.\gradlew.bat --no-daemon assembleDebug
+.\gradlew.bat --no-daemon
+```
+*(По умолчанию выполняется `:app:assembleRelease`; для debug укажите `assembleDebug`.)*
+
+Linux / macOS:
+```bash
+chmod +x gradlew
+./gradlew --no-daemon
 ```
 
-Linux/macOS: chmod +x gradlew; ./gradlew --no-daemon assembleDebug.
+Локальная сборка `assembleRelease` без переменных подписи (`SOUNDFLOW_KEYSTORE` и др.) создаёт неподписанный APK. Для устанавливаемого подписанного релиза используйте собственный ключ или настроенный GitHub Actions.
 
-Задача SoundFlow: Build release без переменных подписи создаёт НЕПОДПИСАННЫЙ APK. Для устанавливаемого release проще использовать уже настроенный GitHub Actions.
-
-## Через GitHub
-Скопируйте содержимое новой папки проекта в существующую рабочую папку репозитория, подтвердив замену файлов. Сначала сохраните собственные изменения. Не удаляйте .git и личный ключ подписи. Архив не содержит local.properties, ключей или паролей — существующий local.properties оставьте своим.
+## Через GitHub Actions
+При пуше в `main` workflow `.github/workflows/build-apk.yml` автоматически соберёт и проверит подписанный `SoundFlow-1.2.0.apk`, создаст тег `v1.2.0` и опубликует Release с контрольной суммой SHA-256. Подробности: [GITHUB-RELEASE-RU.md](GITHUB-RELEASE-RU.md).
 
 ```powershell
-git add .
-git commit -m "SoundFlow 1.0.1: compact licenses and full source project"
+git add -A
+git commit -m "SoundFlow 1.2.0"
 git push origin main
 ```
 
-Workflow автоматически создаст Release v1.0.1 и SoundFlow-1.0.1.apk при успешной сборке. Используются существующие четыре Repository secrets; создавать новый ключ не требуется. Подробности: GITHUB-RELEASE-RU.md.
-
-Каждый следующий выпуск: увеличьте versionCode и versionName в app/build.gradle. Одна опубликованная версия соответствует одному commit: workflow не заменяет старый тег чужим commit.
+Каждый следующий выпуск: увеличьте `versionCode` и `versionName` в `app/build.gradle`.
 
 ## Подпись и обновления
-Для обновления установленного release сохраняйте пакет com.farika.soundflow и прежний release-ключ. Локальный debug APK подписан другим ключом и не устанавливается поверх release как обновление. Не удаляйте приложение с данными только ради такой проверки.
-
-## Ссылка на исходники
-GitHub Actions встраивает в APK ссылку на точный commit текущего репозитория. Локально можно передать -PsoundflowSourceUrl=https://github.com/OWNER/REPO/tree/COMMIT либо SOUNDFLOW_SOURCE_URL. Если ссылка не задана, приложение не выдумывает её. При распространении обеспечьте получателям доступ к соответствующим исходникам и лицензиям; закрытая ссылка сама по себе этого не обеспечивает.
+Для обновления установленного релиза сохраняйте пакет `com.farika.soundflow` и прежний release-ключ. Локальный debug APK использует пакет `com.farika.soundflow.dev` и отдельную подпись, поэтому устанавливается параллельно.

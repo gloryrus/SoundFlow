@@ -1,27 +1,42 @@
 <resources>
  <style name="AppTheme" parent="android:style/Theme.Material.NoActionBar">
-  <item name="android:colorBackground">#151D2B</item>
-  <item name="android:colorButtonNormal">#243247</item>
-  <item name="android:textColorPrimary">#F4F7FC</item>
-  <item name="android:textColorSecondary">#A5B0C2</item>
+  <item name="android:colorBackground">#151A24</item>
+  <item name="android:colorButtonNormal">#202838</item>
+  <item name="android:textColorPrimary">#EEF2FA</item>
+  <item name="android:textColorSecondary">#9AA7BE</item>
   <item name="android:alertDialogTheme">@style/SoundFlowDialog</item>
-  <item name="android:fontFamily">sans</item>
-  <item name="android:colorAccent">#83B4FF</item>
+  <item name="android:fontFamily">sans-serif</item>
+  <item name="android:colorAccent">#9EC5FF</item>
   <item name="android:windowLightStatusBar">false</item>
-  <item name="android:statusBarColor">#0C1019</item>
-  <item name="android:navigationBarColor">#0C1019</item>
+  <item name="android:statusBarColor">#0B0E14</item>
+  <item name="android:navigationBarColor">#0B0E14</item>
   <item name="android:windowActionModeOverlay">true</item>
-  <item name="android:windowBackground">#0C1019</item>
+  <item name="android:windowBackground">#0B0E14</item>
  </style>
  <style name="SoundFlowDialog" parent="android:style/Theme.Material.Dialog.Alert">
-  <item name="android:colorAccent">#83B4FF</item>
-  <item name="android:colorBackgroundFloating">#151D2B</item>
-  <item name="android:textColorPrimary">#F4F7FC</item>
-  <item name="android:textColorSecondary">#A5B0C2</item>
+  <item name="android:colorAccent">#9EC5FF</item>
+  <item name="android:colorBackgroundFloating">#151A24</item>
+  <item name="android:textColorPrimary">#EEF2FA</item>
+  <item name="android:textColorSecondary">#9AA7BE</item>
   <item name="android:windowBackground">@drawable/dialog_surface</item>
  </style>
  <style name="AppThemeLight" parent="android:style/Theme.Material.Light.NoActionBar">
-  <item name="android:colorAccent">#235CC8</item><item name="android:colorBackground">#F5F7FC</item><item name="android:windowBackground">#F5F7FC</item><item name="android:colorButtonNormal">#E6ECF6</item><item name="android:textColorPrimary">#182339</item><item name="android:textColorSecondary">#56647A</item><item name="android:fontFamily">sans</item><item name="android:windowLightStatusBar">true</item><item name="android:statusBarColor">#F5F7FC</item><item name="android:navigationBarColor">#F5F7FC</item><item name="android:alertDialogTheme">@style/SoundFlowDialogLight</item>
+  <item name="android:colorAccent">#1A56C4</item>
+  <item name="android:colorBackground">#F5F7FC</item>
+  <item name="android:windowBackground">#F5F7FC</item>
+  <item name="android:colorButtonNormal">#E7EEF9</item>
+  <item name="android:textColorPrimary">#182339</item>
+  <item name="android:textColorSecondary">#56647A</item>
+  <item name="android:fontFamily">sans-serif</item>
+  <item name="android:windowLightStatusBar">true</item>
+  <item name="android:statusBarColor">#F5F7FC</item>
+  <item name="android:navigationBarColor">#F5F7FC</item>
+  <item name="android:alertDialogTheme">@style/SoundFlowDialogLight</item>
  </style>
- <style name="SoundFlowDialogLight" parent="android:style/Theme.Material.Light.Dialog.Alert"><item name="android:colorAccent">#235CC8</item><item name="android:colorBackgroundFloating">#FFFFFF</item><item name="android:textColorPrimary">#182339</item><item name="android:textColorSecondary">#56647A</item></style>
+ <style name="SoundFlowDialogLight" parent="android:style/Theme.Material.Light.Dialog.Alert">
+  <item name="android:colorAccent">#1A56C4</item>
+  <item name="android:colorBackgroundFloating">#FFFFFF</item>
+  <item name="android:textColorPrimary">#182339</item>
+  <item name="android:textColorSecondary">#56647A</item>
+ </style>
 </resources>

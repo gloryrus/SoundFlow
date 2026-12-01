@@ -23,7 +23,7 @@ final class PlaybackCheckpoint {
   if(queue.isEmpty()||index<0||index>=queue.size())return false;
   try{JSONArray ids=new JSONArray();for(String id:queue)ids.put(id);
    JSONObject j=new JSONObject().put("wave",wave).put("playlistContext",playlistContext).put("repeatPlaylist",playlistContext&&repeatPlaylist).put("schema",1).put("owner",owner(c)).put("queue",ids).put("index",index).put("position",Math.max(0,position)).put("shuffle",shuffle).put("repeat",repeat).put("wanted",wanted).put("suspended",suspended).put("savedAt",System.currentTimeMillis());
-   return c.getSharedPreferences("playback_checkpoint",0).edit().putString("state",j.toString()).commit();
+   c.getSharedPreferences("playback_checkpoint",0).edit().putString("state",j.toString()).apply();return true;
   }catch(Exception e){return false;}
  }
  static void forget(Context c,String uri){try{android.content.SharedPreferences prefs=c.getSharedPreferences("playback_checkpoint",0);String raw=prefs.getString("state","");if(raw.isEmpty())return;JSONObject j=new JSONObject(raw);JSONArray ids=j.getJSONArray("queue"),kept=new JSONArray();int oldIndex=j.optInt("index"),newIndex=-1;String selected=ids.optString(oldIndex);boolean changed=false;for(int i=0;i<ids.length();i++){String value=ids.optString(i);if(uri.equals(value)){changed=true;continue;}if(i==oldIndex)newIndex=kept.length();kept.put(value);}if(!changed)return;if(kept.length()==0){clear(c);return;}if(newIndex<0){newIndex=Math.min(oldIndex,kept.length()-1);j.put("position",0).put("wanted",false).put("suspended",false);}j.put("queue",kept).put("index",newIndex);prefs.edit().putString("state",j.toString()).commit();}catch(Exception ignored){}}

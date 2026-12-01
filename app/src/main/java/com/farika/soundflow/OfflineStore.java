@@ -38,7 +38,7 @@ public class OfflineStore {
  public Library.Track find(String uri){try{uri=resolve(uri);return track(id(uri),record(uri));}catch(Exception e){return null;}}
  public synchronized void updateLiked(String sourceId,boolean liked){for(String id:prefs.getAll().keySet())try{JSONObject r=record("offline:"+id),remote=r.optJSONObject("remote");if(remote!=null&&sourceId.equals(remote.optString("id"))){r.put("liked",liked);prefs.edit().putString(id,OfflineVault.seal(r.toString())).commit();}}catch(Exception ignored){}}
  private void check(String owner,int epoch,Progress p)throws IOException{if(p.cancelled()||Thread.currentThread().isInterrupted()||EPOCH.get()!=epoch||!owner.equals(owner()))throw new InterruptedIOException("Загрузка отменена или аккаунт изменился");}
- private static JSONObject metadata(Library.Track t,String owner)throws JSONException{JSONObject r=new JSONObject().put("owner",owner).put("title",t.title).put("artist",t.artist).put("duration",t.duration).put("liked",t.liked);JSONObject m=new JSONObject();if(t.remote!=null)for(String k:new String[]{"id","permalink_url","artwork_url","downloadable","streamable","policy","full_duration","monetization_model","genre"})if(t.remote.has(k)&&!t.remote.isNull(k))m.put(k,t.remote.get(k));if(!t.artwork().isEmpty())m.put("artwork_url",t.artwork());return r.put("remote",m);}
+ private static JSONObject metadata(Library.Track t,String owner)throws JSONException{JSONObject r=new JSONObject().put("owner",owner).put("title",t.title).put("artist",t.artist).put("duration",t.duration).put("liked",t.liked);JSONObject m=new JSONObject();if(t.remote!=null)for(String k:new String[]{"id","permalink_url","artwork_url","downloadable","streamable","policy","full_duration","monetization_model","genre","created_at"})if(t.remote.has(k)&&!t.remote.isNull(k))m.put(k,t.remote.get(k));if(!t.artwork().isEmpty())m.put("artwork_url",t.artwork());return r.put("remote",m);}
  protected ScApi api(){return new ScApi(context);}
  protected DataSource.Factory networkSource(){return network(context);}
  public void observedDuration(String uri,long measured,long expected)throws Exception{if(measured<=0||!OfflineQuality.shortCopy(measured,expected))return;synchronized(OfflineStore.class){JSONObject r=record(uri);r.put("duration",measured);JSONObject remote=r.optJSONObject("remote");if(remote!=null)remote.put("full_duration",Math.max(expected,remote.optLong("full_duration")));if(!prefs.edit().putString(id(uri),OfflineVault.seal(r.toString())).commit())throw new IOException("Не удалось обновить длительность");}repairKnownCopies();}
@@ -59,7 +59,7 @@ public class OfflineStore {
    if(originalAllowed){
     original=fetchedOriginal;check(owner,epoch,progress);File dest=new File(folder,"original");if(!original.renameTo(dest))throw new IOException("Не удалось переместить разрешённый оригинал");original=null;long measured=measuredFile(dest);if(measured<=0)throw new IOException("Не удалось проверить длительность аудиофайла");if(OfflineQuality.shortCopy(measured,Math.max(OfflineQuality.expected(t),stream==null?0:stream.duration)))throw new IOException("SoundCloud выдал только превью");r.put("kind","original").put("duration",measured);
    }else if(!stream.drm()){
-    cache=new SimpleCache(new File(folder,"cache"),new NoOpCacheEvictor());cache.checkInitialization();
+    cache=openCache(new File(folder,"cache"));cache.checkInitialization();
     final String account=owner;final int jobEpoch=epoch;
     ClearStreamCache.Result saved=ClearStreamCache.save(stream,networkSource(),cache,folder,new Progress(){
      public boolean cancelled(){return progress.cancelled();}
@@ -71,7 +71,7 @@ public class OfflineStore {
     progress.update(0);DataSource.Factory net=networkSource();String[] offlineUrl={stream.url};Format format=licenceFormat(stream,net,offlineUrl);
     helper=DrmBridge.offlineHelper(stream.licenseToken);byte[] keySet;
     try{keySet=helper.downloadLicense(format);validateDuration(helper,keySet);}catch(Exception denied){throw new IOException("Офлайн-лицензия не получена. "+DrmBridge.publicError(denied),denied);}
-    check(owner,epoch,progress);File cacheDir=new File(folder,"cache");cache=new SimpleCache(cacheDir,new NoOpCacheEvictor());cache.checkInitialization();
+    check(owner,epoch,progress);File cacheDir=new File(folder,"cache");cache=openCache(cacheDir);cache.checkInitialization();
     CacheDataSource.Factory writer=new CacheDataSource.Factory().setCache(cache).setUpstreamDataSourceFactory(net).setFlags(CacheDataSource.FLAG_BLOCK_ON_CACHE);
     MediaItem item=DrmBridge.item(offlineUrl[0],true,false);HlsDownloader downloader=new HlsDownloader(item,writer,Runnable::run);
     downloader.download((length,bytes,percent)->{try{check(owner,epoch,progress);if(folder.getUsableSpace()<24*1024*1024)throw new IOException("Недостаточно памяти");progress.update(percent<0?-1:Math.min(99,(int)percent));}catch(IOException e){downloader.cancel();throw new DownloadCancelled(e);}});
@@ -90,7 +90,9 @@ public class OfflineStore {
  }
  private static final class DownloadCancelled extends RuntimeException{DownloadCancelled(Throwable e){super("DOWNLOAD_CANCELLED",e);}}
  private static void validateDuration(OfflineLicenseHelper h,byte[] keySet)throws Exception{if(keySet==null||keySet.length==0)throw new IOException("OFFLINE_LICENSE_MISSING");Pair<Long,Long> p=h.getLicenseDurationRemainingSec(keySet);if(p==null||p.first<=60||p.second<=60)throw new IOException("OFFLINE_LICENSE_EXPIRED_OR_UNCONFIRMED");}
- static DataSource.Factory network(Context c){return new DefaultDataSource.Factory(c,new DefaultHttpDataSource.Factory().setUserAgent("SoundFlow/0.3 Android").setConnectTimeoutMs(20000).setReadTimeoutMs(30000).setAllowCrossProtocolRedirects(false));}
+ static DataSource.Factory network(Context c){return new DefaultDataSource.Factory(c,new DefaultHttpDataSource.Factory().setUserAgent("SoundFlow/1.2.0 Android").setConnectTimeoutMs(10000).setReadTimeoutMs(15000).setAllowCrossProtocolRedirects(false));}
+ @SuppressWarnings("deprecation")
+ private static SimpleCache openCache(File dir){return new SimpleCache(dir,new NoOpCacheEvictor());}
  static CacheDataSource.Factory cacheOnly(SimpleCache cache){return new CacheDataSource.Factory().setCache(cache).setUpstreamDataSourceFactory(null).setCacheWriteDataSinkFactory(null).setFlags(CacheDataSource.FLAG_BLOCK_ON_CACHE);}
  private static byte[] read(DataSource.Factory factory,String url,long position,long length)throws Exception{
   if(!ScApi.trusted(url))throw new IOException("Неподдерживаемый адрес HLS");DataSource ds=factory.createDataSource();try{ds.open(new DataSpec.Builder().setUri(url).setPosition(position).setLength(length).build());try(ByteArrayOutputStream out=new ByteArrayOutputStream()){byte[] b=new byte[8192];int n;while((n=ds.read(b,0,b.length))!=-1){if(out.size()+n>2*1024*1024)throw new IOException("HLS metadata too large");out.write(b,0,n);}return out.toByteArray();}}finally{ds.close();}
@@ -112,10 +114,10 @@ public class OfflineStore {
  }
  public Open open(String uri)throws Exception{uri=resolve(uri);JSONObject r=record(uri);File dir=new File(root,id(uri));if("original".equals(r.optString("kind"))){File f=new File(dir,"original");if(!f.isFile()||f.length()==0)throw new IOException("Локальный файл отсутствует");return new Open(Uri.fromFile(f).toString(),false,new DefaultDataSource.Factory(context),null,null);}
   if("stream".equals(r.optString("kind"))){
-   SimpleCache cache=new SimpleCache(new File(dir,"cache"),new NoOpCacheEvictor());
+   SimpleCache cache=openCache(new File(dir,"cache"));
    try{cache.checkInitialization();return new Open(r.getString("url"),r.getBoolean("hls"),cacheOnly(cache),null,cache);}catch(Exception e){cache.release();throw e;}
   }
-  if(!DrmBridge.supported())throw new IOException("На устройстве нет Widevine для защищённой офлайн-записи");byte[] key=Base64.decode(r.getString("keySetId"),Base64.NO_WRAP);if(key.length==0)throw new IOException("Офлайн-лицензия отсутствует");SimpleCache cache=new SimpleCache(new File(dir,"cache"),new NoOpCacheEvictor());try{cache.checkInitialization();return new Open(r.getString("url"),true,cacheOnly(cache),key,cache);}catch(Exception e){cache.release();throw e;}}
+  if(!DrmBridge.supported())throw new IOException("На устройстве нет Widevine для защищённой офлайн-записи");byte[] key=Base64.decode(r.getString("keySetId"),Base64.NO_WRAP);if(key.length==0)throw new IOException("Офлайн-лицензия отсутствует");SimpleCache cache=openCache(new File(dir,"cache"));try{cache.checkInitialization();return new Open(r.getString("url"),true,cacheOnly(cache),key,cache);}catch(Exception e){cache.release();throw e;}}
  public void remove(String uri)throws Exception{synchronized(OfflineStore.class){String id=id(uri);File folder=new File(root,id);if(SimpleCache.isCacheFolderLocked(new File(folder,"cache")))throw new IOException("Остановите воспроизведение перед удалением");if(!prefs.edit().remove(id).commit())throw new IOException("Не удалось удалить запись");deleteTree(folder);}}
  public void clearAll(){synchronized(OfflineStore.class){EPOCH.incrementAndGet();OriginalTransfer.clear(new File(context.getFilesDir(),"original_parts"));prefs.edit().clear().commit();context.getSharedPreferences("offline_replacements",0).edit().clear().commit();context.getSharedPreferences("offline_exclusions",0).edit().clear().commit();File[] files=root.listFiles();if(files!=null)for(File f:files)if(!SimpleCache.isCacheFolderLocked(new File(f,"cache")))deleteTree(f);}}
  public void pruneIncomplete(){synchronized(OfflineStore.class){if(root.exists()){File[] files=root.listFiles();if(files!=null)for(File f:files)if(!prefs.contains(f.getName())&&!SimpleCache.isCacheFolderLocked(new File(f,"cache")))deleteTree(f);}}}

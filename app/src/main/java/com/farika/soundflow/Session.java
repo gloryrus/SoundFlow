@@ -33,5 +33,5 @@ public final class Session {
   String s=c.getSharedPreferences("session",0).getString("encrypted","");if(s.isEmpty())return "";String[] p=s.split(":",2);
   Cipher ci=Cipher.getInstance("AES/GCM/NoPadding");ci.init(Cipher.DECRYPT_MODE,key(),new GCMParameterSpec(128,Base64.decode(p[0],Base64.NO_WRAP)));return new String(ci.doFinal(Base64.decode(p[1],Base64.NO_WRAP)),"UTF-8");
  }catch(Exception e){return "";}}
- public static void clear(Context c){c.getSharedPreferences("session",0).edit().clear().commit();}
+ public static void clear(Context c){ScApi.clearStreamCache();c.getSharedPreferences("session",0).edit().clear().commit();}
 }
