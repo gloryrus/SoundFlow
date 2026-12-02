@@ -3,7 +3,8 @@ import android.app.*;import android.widget.*;import android.view.*;import java.u
 final class EqualizerPanel {
  private static AudioEqualizer eq(Activity a){PlaybackService s=PlaybackService.instance;return s==null?new AudioEqualizer(a):s.equalizer();}
  private static String dbShort(int n){if(n==0)return "0";return (n%100==0)?String.format(Locale.US,"%+.0f",n/100f):String.format(Locale.US,"%+.1f",n/100f);}
- private static String db(int n){return (n==0?"0":dbShort(n))+" дБ";}
+ private static String db(int n){return (n==0?"0":dbShort(n))+L10n.t(" дБ"," dB");}
+ private static String balanceText(int value){return value==0?L10n.t("Баланс · центр","Balance · center"):L10n.t("Баланс · ","Balance · ")+(value<0?L10n.t("Л ","L "):L10n.t("П ","R "))+Math.abs(value)+"%";}
  interface Value{void set(int value);}
  private static SeekBar slider(Activity a,LinearLayout parent,String name,int value,int min,int max,Value change){
   TextView label=SoundFlowUi.text(a,name,13,SoundFlowUi.MUTED,false);
@@ -27,7 +28,7 @@ final class EqualizerPanel {
   LinearLayout card=SoundFlowUi.card(a);
   Switch toggle=new Switch(a);
   SoundFlowUi.tint(toggle);
-  toggle.setText("Эквалайзер");
+  toggle.setText(L10n.t("Эквалайзер","Equalizer"));
   toggle.setTextColor(SoundFlowUi.TEXT);
   toggle.setTextSize(20);
   toggle.setMinHeight(SoundFlowUi.dp(a,48));
@@ -42,11 +43,12 @@ final class EqualizerPanel {
    public View getDropDownView(int pos,View old,ViewGroup parent){TextView v=(TextView)super.getDropDownView(pos,old,parent);v.setTextColor(SoundFlowUi.TEXT);v.setBackgroundColor(SoundFlowUi.SURFACE);v.setMinHeight(SoundFlowUi.dp(a,46));return v;}
   };
   presets.setAdapter(options);
-  presets.setContentDescription("Пресет эквалайзера");
+  presets.setContentDescription(L10n.t("Пресет эквалайзера","Equalizer preset"));
   card.addView(presets,new LinearLayout.LayoutParams(-1,SoundFlowUi.dp(a,46)));
 
   int initial=a.getSharedPreferences("equalizer",0).getInt("preset",-1);
-  TextView presetDesc=SoundFlowUi.text(a,initial>=0&&initial<EqPresets.NAMES.length?EqPresets.description(initial):"Пользовательская настройка частот",13,SoundFlowUi.MUTED,false);
+  String customDesc=L10n.t("Пользовательская настройка частот","Custom frequency tuning");
+  TextView presetDesc=SoundFlowUi.text(a,initial>=0&&initial<EqPresets.NAMES.length?EqPresets.description(initial):customDesc,13,SoundFlowUi.MUTED,false);
   presetDesc.setPadding(SoundFlowUi.dp(a,12),SoundFlowUi.dp(a,8),SoundFlowUi.dp(a,12),SoundFlowUi.dp(a,8));
   presetDesc.setBackground(SoundFlowUi.tonalCard(a,14));
   LinearLayout.LayoutParams pdp=new LinearLayout.LayoutParams(-1,-2);
@@ -54,13 +56,13 @@ final class EqualizerPanel {
   pdp.bottomMargin=SoundFlowUi.dp(a,12);
   card.addView(presetDesc,pdp);
 
-  final TextView preLabel=SoundFlowUi.text(a,"Предусиление · "+db(eq(a).preamp()),14,SoundFlowUi.TEXT,true);
+  final TextView preLabel=SoundFlowUi.text(a,L10n.t("Предусиление · ","Preamp · ")+db(eq(a).preamp()),14,SoundFlowUi.TEXT,true);
   card.addView(preLabel);
-  SeekBar pre=slider(a,card,"Громкость перед фильтрами",eq(a).preamp(),-1200,600,value->{
+  SeekBar pre=slider(a,card,L10n.t("Громкость перед фильтрами","Gain before filters"),eq(a).preamp(),-1200,600,value->{
    AudioEqualizer e=eq(a);
    int rounded=Math.round(value/50f)*50;
    e.controls(rounded,e.balance(),e.width(),e.safe());
-   preLabel.setText("Предусиление · "+db(rounded));
+   preLabel.setText(L10n.t("Предусиление · ","Preamp · ")+db(rounded));
   });
 
   HorizontalScrollView scroll=new HorizontalScrollView(a);
@@ -81,12 +83,12 @@ final class EqualizerPanel {
    TextView value=SoundFlowUi.text(a,dbShort(eq(a).gain(frequency)),12,SoundFlowUi.MUTED,false);
    values.add(value);
    band.addView(value);
-   VerticalFader fader=new VerticalFader(a,label+" Гц",eq(a).gain(frequency),gain->{
+   VerticalFader fader=new VerticalFader(a,label+L10n.t(" Гц"," Hz"),eq(a).gain(frequency),gain->{
     eq(a).gain(frequency,gain);
     value.setText(dbShort(gain));
     a.getSharedPreferences("equalizer",0).edit().putInt("preset",-1).apply();
     presets.setSelection(0);
-    presetDesc.setText("Пользовательская настройка частот");
+    presetDesc.setText(customDesc);
    });
    fader.setEnabled(toggle.isChecked());
    faders.add(fader);
@@ -102,26 +104,25 @@ final class EqualizerPanel {
   sp.bottomMargin=SoundFlowUi.dp(a,12);
   card.addView(scroll,sp);
 
-  TextView balanceLabel=SoundFlowUi.text(a,"Баланс · центр",14,SoundFlowUi.TEXT,true);
+  TextView balanceLabel=SoundFlowUi.text(a,balanceText(eq(a).balance()),14,SoundFlowUi.TEXT,true);
   card.addView(balanceLabel);
-  SeekBar balance=slider(a,card,"Левый ↔ правый канал",eq(a).balance(),-100,100,value->{
+  SeekBar balance=slider(a,card,L10n.t("Левый ↔ правый канал","Left ↔ right channel"),eq(a).balance(),-100,100,value->{
    AudioEqualizer e=eq(a);
    e.controls(e.preamp(),value,e.width(),e.safe());
-   balanceLabel.setText(value==0?"Баланс · центр":"Баланс · "+(value<0?"Л ":"П ")+Math.abs(value)+"%");
+   balanceLabel.setText(balanceText(value));
   });
-  balanceLabel.setText(eq(a).balance()==0?"Баланс · центр":"Баланс · "+(eq(a).balance()<0?"Л ":"П ")+Math.abs(eq(a).balance())+"%");
 
-  TextView widthLabel=SoundFlowUi.text(a,"Стерео · "+eq(a).width()+"%",14,SoundFlowUi.TEXT,true);
+  TextView widthLabel=SoundFlowUi.text(a,L10n.t("Стерео · ","Stereo · ")+eq(a).width()+"%",14,SoundFlowUi.TEXT,true);
   card.addView(widthLabel);
-  SeekBar width=slider(a,card,"Ширина: моно — широкое стерео",eq(a).width(),0,150,value->{
+  SeekBar width=slider(a,card,L10n.t("Ширина: моно — широкое стерео","Width: mono — wide stereo"),eq(a).width(),0,150,value->{
    AudioEqualizer e=eq(a);
    e.controls(e.preamp(),e.balance(),value,e.safe());
-   widthLabel.setText("Стерео · "+value+"%");
+   widthLabel.setText(L10n.t("Стерео · ","Stereo · ")+value+"%");
   });
 
   Switch safe=new Switch(a);
   SoundFlowUi.tint(safe);
-  safe.setText("Автозапас громкости");
+  safe.setText(L10n.t("Автозапас громкости","Auto headroom"));
   safe.setTextSize(16);
   safe.setTextColor(SoundFlowUi.TEXT);
   safe.setMinHeight(SoundFlowUi.dp(a,48));
@@ -129,13 +130,13 @@ final class EqualizerPanel {
   safe.setOnCheckedChangeListener((v,on)->{AudioEqualizer e=eq(a);e.controls(e.preamp(),e.balance(),e.width(),on);});
   card.addView(safe);
   SoundFlowUi.gap(card,6);
-  card.addView(SoundFlowUi.text(a,"Компенсирует пиковое усиление полос без лишней потери громкости. Баланс и ширина действуют на стереозаписи.",13,SoundFlowUi.MUTED,false));
+  card.addView(SoundFlowUi.text(a,L10n.t("Компенсирует пиковое усиление полос без лишней потери громкости. Баланс и ширина действуют на стереозаписи.","Compensates peak band boost without unnecessary loudness drop. Balance and width apply to stereo tracks."),13,SoundFlowUi.MUTED,false));
 
   presets.setSelection(Math.max(0,Math.min(EqPresets.NAMES.length,initial+1)));
   presets.post(()->presets.setOnItemSelectedListener(new AdapterView.OnItemSelectedListener(){
    public void onNothingSelected(AdapterView<?> p){}
    public void onItemSelected(AdapterView<?> p,View v,int index,long id){
-    if(index==0){presetDesc.setText("Пользовательская настройка частот");return;}
+    if(index==0){presetDesc.setText(customDesc);return;}
     int presetIndex=index-1;
     presetDesc.setText(EqPresets.description(presetIndex));
     if(a.getSharedPreferences("equalizer",0).getInt("preset",-1)==presetIndex)return;
@@ -152,31 +153,31 @@ final class EqualizerPanel {
     }
     e.controls(preVal,e.balance(),widthVal,e.safe());
     pre.setProgress(preVal+1200);
-    preLabel.setText("Предусиление · "+db(preVal));
+    preLabel.setText(L10n.t("Предусиление · ","Preamp · ")+db(preVal));
     width.setProgress(widthVal);
-    widthLabel.setText("Стерео · "+widthVal+"%");
+    widthLabel.setText(L10n.t("Стерео · ","Stereo · ")+widthVal+"%");
     a.getSharedPreferences("equalizer",0).edit().putInt("preset",presetIndex).apply();
    }
   }));
 
   toggle.setOnCheckedChangeListener((v,on)->{eq(a).enable(on);for(VerticalFader f:faders)f.setEnabled(on);});
   SoundFlowUi.gap(card,14);
-  card.addView(SoundFlowUi.button(a,"Сбросить настройки звука",false,()->{
+  card.addView(SoundFlowUi.button(a,L10n.t("Сбросить настройки звука","Reset audio settings"),false,()->{
    eq(a).reset();
    for(int i=0;i<faders.size();i++){faders.get(i).gain(0);values.get(i).setText("0");}
    pre.setProgress(1200);
    balance.setProgress(100);
    width.setProgress(100);
    safe.setChecked(true);
-   preLabel.setText("Предусиление · 0 дБ");
-   balanceLabel.setText("Баланс · центр");
-   widthLabel.setText("Стерео · 100%");
+   preLabel.setText(L10n.t("Предусиление · 0 дБ","Preamp · 0 dB"));
+   balanceLabel.setText(balanceText(0));
+   widthLabel.setText(L10n.t("Стерео · 100%","Stereo · 100%"));
    presetDesc.setText(EqPresets.description(0));
    a.getSharedPreferences("equalizer",0).edit().putInt("preset",0).apply();
    presets.setSelection(1);
   }));
   return card;
  }
- private static String[] presetNames(){String[] names=new String[EqPresets.NAMES.length+1];names[0]="Свой";System.arraycopy(EqPresets.NAMES,0,names,1,EqPresets.NAMES.length);return names;}
- static void show(Activity a){ScrollView scroll=new ScrollView(a);scroll.setVerticalScrollBarEnabled(false);scroll.setHorizontalScrollBarEnabled(false);scroll.addView(create(a));new AlertDialog.Builder(a).setTitle("Настройка звука").setView(scroll).setPositiveButton("Готово",null).show();}
+ private static String[] presetNames(){String[] src=EqPresets.localizedNames();String[] names=new String[src.length+1];names[0]=L10n.t("Свой","Custom");System.arraycopy(src,0,names,1,src.length);return names;}
+ static void show(Activity a){ScrollView scroll=new ScrollView(a);scroll.setVerticalScrollBarEnabled(false);scroll.setHorizontalScrollBarEnabled(false);scroll.addView(create(a));new AlertDialog.Builder(a).setTitle(L10n.t("Настройка звука","Audio settings")).setView(scroll).setPositiveButton(L10n.t("Готово","Done"),null).show();}
 }

@@ -19,19 +19,19 @@ public final class DrmBridge {
  private DrmBridge(){}
  public static boolean supported(){return FrameworkMediaDrm.isCryptoSchemeSupported(C.WIDEVINE_UUID);}
  public static DefaultDrmSessionManager streaming(String token)throws IOException{
-  if(!supported())throw new IOException("На устройстве нет доступного системного Widevine. Защищённый трек не запустится.");
-  if(!StreamPolicy.tokenValid(token))throw new IOException("SoundCloud не выдал действительную авторизацию лицензии");
+  if(!supported())throw new IOException(L10n.t("На устройстве нет доступного системного Widevine. Защищённый трек не запустится.","System Widevine is unavailable on this device. Protected tracks cannot play."));
+  if(!StreamPolicy.tokenValid(token))throw new IOException(L10n.t("SoundCloud не выдал действительную авторизацию лицензии","SoundCloud did not provide valid license authorization"));
   return manager(new LicenseCallback(token,false));
  }
  private static DefaultDrmSessionManager manager(MediaDrmCallback callback){return new DefaultDrmSessionManager.Builder().setUuidAndExoMediaDrmProvider(C.WIDEVINE_UUID,FrameworkMediaDrm.DEFAULT_PROVIDER).setMultiSession(true).build(callback);}
  public static OfflineLicenseHelper offlineHelper(String token)throws IOException{
-  if(!supported())throw new IOException("На устройстве нет системного Widevine для офлайн-лицензии");
-  if(!StreamPolicy.tokenValid(token))throw new IOException("SoundCloud не выдал авторизацию офлайн-лицензии");
+  if(!supported())throw new IOException(L10n.t("На устройстве нет системного Widevine для офлайн-лицензии","System Widevine is unavailable on this device for offline licenses"));
+  if(!StreamPolicy.tokenValid(token))throw new IOException(L10n.t("SoundCloud не выдал авторизацию офлайн-лицензии","SoundCloud did not provide offline license authorization"));
   return new OfflineLicenseHelper(manager(new LicenseCallback(token,true)),new DrmSessionEventListener.EventDispatcher());
  }
  public static DefaultDrmSessionManager offline(byte[] keySetId)throws IOException{
-  if(!supported())throw new IOException("Системный Widevine недоступен");
-  if(keySetId==null||keySetId.length==0)throw new IOException("Офлайн-лицензия отсутствует. Загрузите трек заново при подключении к сети.");
+  if(!supported())throw new IOException(L10n.t("Системный Widevine недоступен","System Widevine is unavailable"));
+  if(keySetId==null||keySetId.length==0)throw new IOException(L10n.t("Офлайн-лицензия отсутствует. Загрузите трек заново при подключении к сети.","Offline license is missing. Download the track again while online."));
   DefaultDrmSessionManager drm=manager(new NoNetworkCallback());drm.setMode(DefaultDrmSessionManager.MODE_PLAYBACK,keySetId);return drm;
  }
  public static MediaItem item(String url,boolean hls,boolean drm){MediaItem.Builder b=new MediaItem.Builder().setUri(url);if(hls)b.setMimeType(androidx.media3.common.MimeTypes.APPLICATION_M3U8);if(drm)b.setDrmConfiguration(new MediaItem.DrmConfiguration.Builder(C.WIDEVINE_UUID).setMultiSession(true).build());return b.build();}
@@ -63,5 +63,5 @@ public final class DrmBridge {
   }finally{c.disconnect();}
  }
  private static String code(Exception e){if(e instanceof Status)return "DRM_HTTP_"+((Status)e).status;if(e instanceof SocketTimeoutException)return "DRM_TIMEOUT";if(e instanceof javax.net.ssl.SSLException)return "DRM_TLS_ERROR";if(e instanceof UnknownHostException)return "DRM_DNS_ERROR";return "DRM_NETWORK_OR_PROTOCOL_ERROR";}
- public static String publicError(Throwable e){if(!supported())return "На устройстве нет доступного системного Widevine. Защищённые треки воспроизводить нельзя.";for(Throwable t=e;t!=null;t=t.getCause()){String m=t.getMessage();if(m!=null&&m.matches("DRM_HTTP_[0-9]{3}"))return "Сервер лицензий SoundCloud отказал ("+m+"). Доступ не изменён.";if(m!=null&&m.startsWith("OFFLINE_"))return "Офлайн-лицензия истекла или недоступна на этом устройстве. Подключитесь к сети и загрузите трек заново.";}return "Не удалось получить или восстановить лицензию SoundCloud. Проверьте сеть, аккаунт и поддержку Widevine.";}
+ public static String publicError(Throwable e){if(!supported())return L10n.t("На устройстве нет доступного системного Widevine. Защищённые треки воспроизводить нельзя.","System Widevine is unavailable on this device. Protected tracks cannot be played.");for(Throwable t=e;t!=null;t=t.getCause()){String m=t.getMessage();if(m!=null&&m.matches("DRM_HTTP_[0-9]{3}"))return L10n.t("Сервер лицензий SoundCloud отказал ("+m+"). Доступ не изменён.","SoundCloud license server refused ("+m+"). Access was not changed.");if(m!=null&&m.startsWith("OFFLINE_"))return L10n.t("Офлайн-лицензия истекла или недоступна на этом устройстве. Подключитесь к сети и загрузите трек заново.","Offline license expired or unavailable on this device. Go online and download the track again.");}return L10n.t("Не удалось получить или восстановить лицензию SoundCloud. Проверьте сеть, аккаунт и поддержку Widevine.","Could not obtain or restore SoundCloud license. Check network, account, and Widevine support.");}
 }

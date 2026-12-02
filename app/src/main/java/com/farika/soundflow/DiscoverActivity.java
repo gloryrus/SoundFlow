@@ -129,7 +129,7 @@ public class DiscoverActivity extends FlowActivity {
   bar.setGravity(Gravity.CENTER_VERTICAL);
   bar.setPadding(d(16),d(10),d(16),d(8));
   bar.addView(SoundFlowUi.backButton(this,this::finish),new LinearLayout.LayoutParams(d(44),d(44)));
-  String barTitle=searching()?"Поиск":mode.equals("artist")?"Исполнитель":"Плейлист";
+  String barTitle=searching()?L10n.t("Поиск","Search"):mode.equals("artist")?L10n.t("Исполнитель","Artist"):L10n.t("Плейлист","Playlist");
   TextView head=text(barTitle,20,true);
   head.setPadding(d(14),0,0,0);
   head.setMaxLines(1);
@@ -153,12 +153,12 @@ public class DiscoverActivity extends FlowActivity {
    search.setTextSize(16);
    search.setTextColor(SoundFlowUi.TEXT);
    search.setHintTextColor(SoundFlowUi.MUTED);
-   search.setHint("Поиск");
+   search.setHint(L10n.t("Поиск","Search"));
    search.setText(value);
    search.setBackground(null);
    search.setPadding(d(10),0,d(8),0);
    pill.addView(search,new LinearLayout.LayoutParams(0,-1,1));
-   final TextView clear=icon("×","Очистить поиск",SoundFlowUi.MUTED,()->search.setText(""));
+   final TextView clear=icon("×",L10n.t("Очистить поиск","Clear search"),SoundFlowUi.MUTED,()->search.setText(""));
    clear.setTextSize(20);
    clear.setVisibility(value.isEmpty()?View.GONE:View.VISIBLE);
    pill.addView(clear,new LinearLayout.LayoutParams(d(36),d(36)));
@@ -204,7 +204,7 @@ public class DiscoverActivity extends FlowActivity {
   list.setAdapter(adapter);
   root.addView(list,new LinearLayout.LayoutParams(-1,0,1));
 
-  more=button("Загрузить ещё",false,()->load(true));
+  more=button(L10n.t("Загрузить ещё","Load more"),false,()->load(true));
   more.setVisibility(View.GONE);
 
   buildMiniPlayer();
@@ -260,12 +260,12 @@ public class DiscoverActivity extends FlowActivity {
 
   LinearLayout info=SoundFlowUi.column(this);
   info.setPadding(d(14),0,0,0);
-  TextView name=SoundFlowUi.text(this,title.isEmpty()?(artist?"Исполнитель":"Плейлист"):title,19,SoundFlowUi.TEXT,true);
+  TextView name=SoundFlowUi.text(this,title.isEmpty()?(artist?L10n.t("Исполнитель","Artist"):L10n.t("Плейлист","Playlist")):title,19,SoundFlowUi.TEXT,true);
   name.setMaxLines(2);
   name.setEllipsize(TextUtils.TruncateAt.END);
   info.addView(name);
   SoundFlowUi.gap(info,4);
-  heroMeta=SoundFlowUi.text(this,artist?"Исполнитель · SoundCloud":"Плейлист · SoundCloud",13,SoundFlowUi.MUTED,false);
+  heroMeta=SoundFlowUi.text(this,artist?L10n.t("Исполнитель · SoundCloud","Artist · SoundCloud"):L10n.t("Плейлист · SoundCloud","Playlist · SoundCloud"),13,SoundFlowUi.MUTED,false);
   heroMeta.setMaxLines(1);
   heroMeta.setEllipsize(TextUtils.TruncateAt.END);
   info.addView(heroMeta);
@@ -275,11 +275,11 @@ public class DiscoverActivity extends FlowActivity {
   SoundFlowUi.gap(card,12);
   LinearLayout actions=new LinearLayout(this);
   actions.setGravity(Gravity.CENTER_VERTICAL);
-  TextView playBtn=SoundFlowUi.chip(this,"▶  Слушать",true,()->playCollection(false));
+  TextView playBtn=SoundFlowUi.chip(this,L10n.t("▶  Слушать","▶  Play"),true,()->playCollection(false));
   LinearLayout.LayoutParams pp=new LinearLayout.LayoutParams(0,d(42),1);
   pp.rightMargin=d(8);
   actions.addView(playBtn,pp);
-  TextView shufBtn=SoundFlowUi.chip(this,"⤨  Перемешать",false,()->playCollection(true));
+  TextView shufBtn=SoundFlowUi.chip(this,L10n.t("⤨  Перемешать","⤨  Shuffle"),false,()->playCollection(true));
   actions.addView(shufBtn,new LinearLayout.LayoutParams(0,d(42),1));
   card.addView(actions);
 
@@ -320,7 +320,7 @@ public class DiscoverActivity extends FlowActivity {
   if(mini==null||t==null)return;
   mini.setVisibility(View.VISIBLE);
   miniTitle.setText(t.title);
-  miniArtist.setText("Подготовка…");
+  miniArtist.setText(L10n.t("Подготовка…","Preparing…"));
   miniPlay.setText("Ⅱ");
   if(artwork!=null)artwork.bind(miniCover,t.artwork(),Math.max(64,d(48)));
   if(adapter!=null)adapter.notifyDataSetChanged();
@@ -356,22 +356,22 @@ public class DiscoverActivity extends FlowActivity {
 
   LinearLayout labels=SoundFlowUi.column(this);
   labels.setPadding(d(12),0,d(6),0);
-  miniTitle=SoundFlowUi.text(this,"Выберите трек",15,SoundFlowUi.TEXT,true);
+  miniTitle=SoundFlowUi.text(this,L10n.t("Выберите трек","Select a track"),15,SoundFlowUi.TEXT,true);
   miniTitle.setMaxLines(1);
   miniTitle.setEllipsize(TextUtils.TruncateAt.END);
-  miniArtist=SoundFlowUi.text(this,"Выберите музыку",13,SoundFlowUi.MUTED,false);
+  miniArtist=SoundFlowUi.text(this,L10n.t("Выберите музыку","Choose music"),13,SoundFlowUi.MUTED,false);
   miniArtist.setMaxLines(1);
   miniArtist.setEllipsize(TextUtils.TruncateAt.END);
   labels.addView(miniTitle);
   labels.addView(miniArtist);
   row.addView(labels,new LinearLayout.LayoutParams(0,-2,1));
 
-  miniPrev=icon("❮","Предыдущий трек",SoundFlowUi.TEXT,()->onTrackSwipe(TrackSwipe.PREVIOUS));
+  miniPrev=icon("❮",L10n.t("Предыдущий трек","Previous track"),SoundFlowUi.TEXT,()->onTrackSwipe(TrackSwipe.PREVIOUS));
   row.addView(miniPrev,new LinearLayout.LayoutParams(d(38),d(44)));
 
   miniPlay=SoundFlowUi.text(this,"▶",18,SoundFlowUi.light?0xffffffff:0xff0b172a,true);
   miniPlay.setGravity(Gravity.CENTER);
-  miniPlay.setContentDescription("Играть или приостановить");
+  miniPlay.setContentDescription(L10n.t("Играть или приостановить","Play or pause"));
   miniPlay.setBackground(SoundFlowUi.shape(this,SoundFlowUi.ACCENT,20));
   miniPlay.setOnClickListener(v->{
    Motion.pulse(miniPlay);
@@ -384,7 +384,7 @@ public class DiscoverActivity extends FlowActivity {
   playLp.setMargins(d(2),0,d(2),0);
   row.addView(miniPlay,playLp);
 
-  miniNext=icon("❯","Следующий трек",SoundFlowUi.TEXT,()->onTrackSwipe(TrackSwipe.NEXT));
+  miniNext=icon("❯",L10n.t("Следующий трек","Next track"),SoundFlowUi.TEXT,()->onTrackSwipe(TrackSwipe.NEXT));
   row.addView(miniNext,new LinearLayout.LayoutParams(d(38),d(44)));
   mini.addView(row,new LinearLayout.LayoutParams(-1,-2));
 
@@ -449,7 +449,7 @@ public class DiscoverActivity extends FlowActivity {
    if(!art.equals(miniCover.getTag())&&artwork!=null)artwork.bind(miniCover,art,Math.max(64,d(48)));
   }
   if(!t.title.equals(miniTitle.getText().toString()))miniTitle.setText(t.title);
-  String sub=s==null?"Продолжить · "+Library.time(saved==null?0:saved.position):!s.error.isEmpty()?s.error:s.isLoading()?"Подготовка…":t.artist;
+  String sub=s==null?L10n.t("Продолжить · ","Resume · ")+Library.time(saved==null?0:saved.position):!s.error.isEmpty()?s.error:s.isLoading()?L10n.t("Подготовка…","Preparing…"):t.artist;
   if(!sub.equals(miniArtist.getText().toString()))miniArtist.setText(sub);
   String playSym=s!=null&&s.isPlaying()?"Ⅱ":"▶";
   if(!playSym.equals(miniPlay.getText().toString()))miniPlay.setText(playSym);
@@ -537,8 +537,8 @@ public class DiscoverActivity extends FlowActivity {
 
   LinearLayout top=new LinearLayout(this);
   top.setGravity(Gravity.CENTER_VERTICAL);
-  top.addView(icon("⌄","Свернуть плеер",SoundFlowUi.TEXT,()->Motion.close(playerDialog)),new LinearLayout.LayoutParams(d(48),d(48)));
-  TextView cap=SoundFlowUi.text(this,title.isEmpty()?"Плеер":title,13,SoundFlowUi.MUTED,true);
+  top.addView(icon("⌄",L10n.t("Свернуть плеер","Minimize player"),SoundFlowUi.TEXT,()->Motion.close(playerDialog)),new LinearLayout.LayoutParams(d(48),d(48)));
+  TextView cap=SoundFlowUi.text(this,title.isEmpty()?L10n.t("Плеер","Player"):title,13,SoundFlowUi.MUTED,true);
   cap.setGravity(Gravity.CENTER);
   cap.setMaxLines(1);
   cap.setEllipsize(TextUtils.TruncateAt.END);
@@ -618,17 +618,17 @@ public class DiscoverActivity extends FlowActivity {
   SoundFlowUi.gap(layout,18);
   LinearLayout controls=new LinearLayout(this);
   controls.setGravity(Gravity.CENTER);
-  playerShuffle=icon("⤨","Перемешивание",SoundFlowUi.MUTED,()->{PlaybackService ps=PlaybackService.instance;if(ps!=null){ps.setShuffle(!ps.shuffle);updatePlayback();}});
+  playerShuffle=icon("⤨",L10n.t("Перемешивание","Shuffle"),SoundFlowUi.MUTED,()->{PlaybackService ps=PlaybackService.instance;if(ps!=null){ps.setShuffle(!ps.shuffle);updatePlayback();}});
   controls.addView(playerShuffle,new LinearLayout.LayoutParams(0,d(64),1));
-  playerPrev=icon("❮","Предыдущий трек",SoundFlowUi.TEXT,()->onTrackSwipe(TrackSwipe.PREVIOUS));
+  playerPrev=icon("❮",L10n.t("Предыдущий трек","Previous track"),SoundFlowUi.TEXT,()->onTrackSwipe(TrackSwipe.PREVIOUS));
   controls.addView(playerPrev,new LinearLayout.LayoutParams(0,d(64),1));
-  playerPlay=icon("▶","Воспроизвести или приостановить",SoundFlowUi.light?0xffffffff:0xff0b172a,()->{PlaybackService ps=PlaybackService.instance;if(ps!=null)ps.toggle();});
+  playerPlay=icon("▶",L10n.t("Воспроизвести или приостановить","Play or pause"),SoundFlowUi.light?0xffffffff:0xff0b172a,()->{PlaybackService ps=PlaybackService.instance;if(ps!=null)ps.toggle();});
   playerPlay.setTextSize(28);
   playerPlay.setBackground(SoundFlowUi.shape(this,SoundFlowUi.ACCENT,26));
   controls.addView(playerPlay,new LinearLayout.LayoutParams(d(72),d(72)));
-  playerNext=icon("❯","Следующий трек",SoundFlowUi.TEXT,()->onTrackSwipe(TrackSwipe.NEXT));
+  playerNext=icon("❯",L10n.t("Следующий трек","Next track"),SoundFlowUi.TEXT,()->onTrackSwipe(TrackSwipe.NEXT));
   controls.addView(playerNext,new LinearLayout.LayoutParams(0,d(64),1));
-  playerRepeat=icon("↻","Повтор",SoundFlowUi.MUTED,()->{PlaybackService ps=PlaybackService.instance;if(ps!=null){ps.cycleRepeat();updatePlayback();}});
+  playerRepeat=icon("↻",L10n.t("Повтор","Repeat"),SoundFlowUi.MUTED,()->{PlaybackService ps=PlaybackService.instance;if(ps!=null){ps.cycleRepeat();updatePlayback();}});
   controls.addView(playerRepeat,new LinearLayout.LayoutParams(0,d(64),1));
   layout.addView(controls);
 
@@ -729,7 +729,7 @@ public class DiscoverActivity extends FlowActivity {
    if(isTracks()){
     Library.Track t=tracks.get(p);
     name=t.title;
-    sub=(t.preview()?"30с · ":"")+t.artist+" · "+Library.time(t.duration);
+    sub=(t.preview()?L10n.t("30с · ","30s · "):"")+t.artist+" · "+Library.time(t.duration);
     url=t.artwork();
     boolean active=ps!=null&&t.uri.equals(ps.current);
     h.row.setBackground(active?SoundFlowUi.tonalCard(DiscoverActivity.this,20):SoundFlowUi.surfaceCard(DiscoverActivity.this,20));
@@ -738,10 +738,10 @@ public class DiscoverActivity extends FlowActivity {
     h.chevron.setVisibility(View.GONE);
    }else{
     JSONObject j=entries.get(p);
-    name=j.optString(personRow?"username":"title","Без названия");
+    name=j.optString(personRow?"username":"title",L10n.t("Без названия","Untitled"));
     JSONObject u=j.optJSONObject("user");
     int count=j.optInt("track_count",0);
-    sub=personRow?"Исполнитель":(count>0?SoundFlowUi.trackCountLabel(count):"Плейлист")+(u==null||u.optString("username").isEmpty()?"":" · "+u.optString("username"));
+    sub=personRow?L10n.t("Исполнитель","Artist"):(count>0?SoundFlowUi.trackCountLabel(count):L10n.t("Плейлист","Playlist"))+(u==null||u.optString("username").isEmpty()?"":" · "+u.optString("username"));
     url=j.optString(personRow?"avatar_url":"artwork_url","");
     h.row.setBackground(SoundFlowUi.surfaceCard(DiscoverActivity.this,20));
     h.name.setMaxLines(2);
@@ -757,7 +757,7 @@ public class DiscoverActivity extends FlowActivity {
 
  private void tabs(){
   buttons.removeAllViews();
-  String one=searching()?"Исполнители":"Треки",two="Плейлисты";
+  String one=searching()?L10n.t("Исполнители","Artists"):L10n.t("Треки","Tracks"),two=L10n.t("Плейлисты","Playlists");
   boolean first=searching()?mode.equals("people"):tab.equals("tracks");
   buttons.addView(SoundFlowUi.chip(this,one,first,()->{if(searching())mode="people";else tab="tracks";tabs();load(false);}),new LinearLayout.LayoutParams(0,d(42),1));
   LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(0,d(42),1);
@@ -773,7 +773,7 @@ public class DiscoverActivity extends FlowActivity {
   if(heroMeta==null)return;
   if(isTracks()){
    if(!tracks.isEmpty()){
-    heroMeta.setText(mode.equals("artist")?"Исполнитель · "+SoundFlowUi.trackCountLabel(tracks.size()):SoundFlowUi.collectionMeta(tracks));
+    heroMeta.setText(mode.equals("artist")?L10n.t("Исполнитель · ","Artist · ")+SoundFlowUi.trackCountLabel(tracks.size()):SoundFlowUi.collectionMeta(tracks));
     if(coverUrl.isEmpty()&&heroArt!=null&&artwork!=null){
      for(Library.Track t:tracks){
       String art=t.artwork();
@@ -782,7 +782,7 @@ public class DiscoverActivity extends FlowActivity {
     }
    }
   }else if(mode.equals("artist")&&!entries.isEmpty()){
-   heroMeta.setText("Исполнитель · плейлистов: "+entries.size());
+   heroMeta.setText(L10n.t("Исполнитель · плейлистов: ","Artist · playlists: ")+entries.size());
   }
  }
 
@@ -793,13 +793,13 @@ public class DiscoverActivity extends FlowActivity {
   if(!append){tracks.clear();entries.clear();next="";adapter.notifyDataSetChanged();}
   more.setVisibility(View.GONE);
   if(searching()&&v.isEmpty()){
-   status.setText("Введите запрос");
+   status.setText(L10n.t("Введите запрос","Enter a search query"));
    status.setVisibility(View.VISIBLE);
    loading=false;
    return;
   }
   loading=true;
-  status.setText("Загрузка…");
+  status.setText(L10n.t("Загрузка…","Loading…"));
   status.setVisibility(View.VISIBLE);
   io.execute(()->{
    try{
@@ -827,7 +827,7 @@ public class DiscoverActivity extends FlowActivity {
      updateHeroFromData();
      if(!append)Motion.enter(list);
      int n=isTracks()?tracks.size():entries.size();
-     status.setText(n==0?"Ничего не найдено":"");
+     status.setText(n==0?L10n.t("Ничего не найдено","Nothing found"):"");
      status.setVisibility(n==0?View.VISIBLE:View.GONE);
      more.setVisibility(View.GONE);
     });
@@ -836,7 +836,7 @@ public class DiscoverActivity extends FlowActivity {
      if(ticket!=generation||isFinishing()||isDestroyed())return;
      loading=false;
      status.setVisibility(View.VISIBLE);
-     status.setText(e instanceof ScApi.ApiError?e.getMessage():"Не удалось загрузить. Проверьте сеть и повторите.");
+     status.setText(e instanceof ScApi.ApiError?e.getMessage():L10n.t("Не удалось загрузить. Проверьте сеть и повторите.","Could not load. Check your connection and try again."));
      more.setVisibility(View.GONE);
     });
    }

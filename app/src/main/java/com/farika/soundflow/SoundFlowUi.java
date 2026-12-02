@@ -125,7 +125,7 @@ final class SoundFlowUi {
  static TextView backButton(Context c,Runnable action){
   TextView v=text(c,"‹",22,TEXT,true);
   v.setGravity(Gravity.CENTER);
-  v.setContentDescription("Назад");
+  v.setContentDescription(L10n.t("Назад","Back"));
   int ripple=(ACCENT&0x00ffffff)|0x26000000;
   v.setBackground(new RippleDrawable(ColorStateList.valueOf(ripple),shape(c,RAISED,22),null));
   v.setClickable(true);
@@ -142,19 +142,20 @@ final class SoundFlowUi {
  }
  static void gap(LinearLayout l,int n){l.addView(new View(l.getContext()),new LinearLayout.LayoutParams(1,dp(l.getContext(),n)));}
  static String trackCountLabel(int count){
+  if(!L10n.ru())return count==1?"1 track":count+" tracks";
   int mod10=count%10,mod100=count%100;
   String word=(mod10==1&&mod100!=11)?"трек":(mod10>=2&&mod10<=4&&(mod100<12||mod100>14))?"трека":"треков";
   return count+" "+word;
  }
  static String collectionMeta(List<Library.Track> tracks){
-  if(tracks==null||tracks.isEmpty())return "0 треков";
+  if(tracks==null||tracks.isEmpty())return trackCountLabel(0);
   long totalMs=0;
   for(Library.Track t:tracks)if(t.duration>0)totalMs+=t.duration;
   String base=trackCountLabel(tracks.size());
   if(totalMs<=0)return base;
   long mins=Math.max(1,totalMs/60000L);
-  if(mins>=60)return base+" · "+(mins/60)+" ч "+(mins%60)+" мин";
-  return base+" · "+mins+" мин";
+  if(mins>=60)return base+" · "+(mins/60)+L10n.t(" ч "," h ")+(mins%60)+L10n.t(" мин"," min");
+  return base+" · "+mins+L10n.t(" мин"," min");
  }
  /** Compact floating pill popover for playback speed selection (0.5x, 1x, 1.5x, 2x). */
  static void showSpeedMenu(Context c,View anchor,float current,Consumer<Float> onPick){

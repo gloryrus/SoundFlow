@@ -1,0 +1,27 @@
+SoundFlow — licenses and third-party components
+
+This application is distributed under the GNU GPL version 3, without warranty. Full text: LICENSE. When distributing APKs, you must comply with the corresponding source code requirements. Software licenses do not grant rights to music or access to the SoundCloud service.
+
+AndroidX Media3 / ExoPlayer 1.5.1
+Copyright The Android Open Source Project.
+Apache License 2.0. Full text: LICENSE.APACHE-2.0.txt.
+https://github.com/androidx/media/tree/1.5.1
+Uses ExoPlayer, HLS, DRM, and cache modules; transitive dependencies retain their own terms and notices.
+
+KittyTune
+Credits: KittyTune contributors.
+GNU GPL v3; full text stored in LICENSES/KittyTune-LICENSE.
+https://github.com/alan7383/kittytune
+Reference revision: 4a78611667378755d1accc113fdd071bfc9e384f.
+The DRM callback protocol, FrameworkMediaDrm / OfflineLicenseHelper usage, and select SoundCloud API request forms were adapted or re-implemented with reference to SoundCloudDrmCallback.kt, MusicManager.kt, DownloadManager.kt, and data/network/SoundCloudApi.kt from that revision. Modifications include direct HTTPS requests, sanitized diagnostics, offline descriptor storage, and completion checks. Mentioning these projects does not imply endorsement by the original authors or SoundCloud.
+
+SoundCloud-Android — earlier reference project
+Copyright (c) 2026 okey.
+MIT License; original copyright and full text stored in LICENSE.reference-project.txt.
+https://github.com/okeydw/SoundCloud-Android
+The Apache text from the earlier project is also preserved; the combined work is distributed under GPL v3.
+
+Additional compatibility references
+Jomvet-lovers/soundcloud-desktop — MIT; Quantm and Resona — GPL-3.0; SoundCloud-DesktopFork. These were consulted as reference projects and are not included verbatim. Detailed source links and earlier notes are preserved in docs/references and project history. Mentioning them does not imply endorsement by their authors.
+
+SoundCloud and musical content belong to their respective rights holders. SoundFlow is an independent unofficial project with no claimed affiliation with SoundCloud; source code licenses do not supersede service terms or content permissions.

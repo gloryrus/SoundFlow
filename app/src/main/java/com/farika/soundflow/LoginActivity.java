@@ -40,16 +40,16 @@ public class LoginActivity extends FlowActivity {
   bar.addView(SoundFlowUi.backButton(this,this::finish),new LinearLayout.LayoutParams(dp(44),dp(44)));
   LinearLayout titleCol=SoundFlowUi.column(this);
   titleCol.setPadding(dp(12),0,dp(8),0);
-  TextView title=SoundFlowUi.text(this,"Вход в SoundCloud",19,SoundFlowUi.TEXT,true);
+  TextView title=SoundFlowUi.text(this,L10n.t("Вход в SoundCloud","Sign in to SoundCloud"),19,SoundFlowUi.TEXT,true);
   title.setMaxLines(1);
   title.setEllipsize(TextUtils.TruncateAt.END);
-  TextView subtitle=SoundFlowUi.text(this,"Официальная страница · безопасно",12,SoundFlowUi.MUTED,false);
+  TextView subtitle=SoundFlowUi.text(this,L10n.t("Официальная страница · безопасно","Official page · secure"),12,SoundFlowUi.MUTED,false);
   subtitle.setMaxLines(1);
   subtitle.setEllipsize(TextUtils.TruncateAt.END);
   titleCol.addView(title);
   titleCol.addView(subtitle);
   bar.addView(titleCol,new LinearLayout.LayoutParams(0,-2,1));
-  TextView ready=SoundFlowUi.chip(this,"Готово",true,this::ready);
+  TextView ready=SoundFlowUi.chip(this,L10n.t("Готово","Done"),true,this::ready);
   bar.addView(ready,new LinearLayout.LayoutParams(-2,dp(40)));
   root.addView(bar);
 
@@ -64,7 +64,7 @@ public class LoginActivity extends FlowActivity {
   LinearLayout.LayoutParams vp=new LinearLayout.LayoutParams(dp(18),dp(18));
   vp.rightMargin=dp(10);
   banner.addView(verifyProgress,vp);
-  status=SoundFlowUi.text(this,"Войдите в свой аккаунт SoundCloud — сессия подключится автоматически.",13,SoundFlowUi.TEXT,false);
+  status=SoundFlowUi.text(this,L10n.t("Войдите в свой аккаунт SoundCloud — сессия подключится автоматически.","Sign in to your SoundCloud account — your session will connect automatically."),13,SoundFlowUi.TEXT,false);
   status.setMaxLines(3);
   banner.addView(status,new LinearLayout.LayoutParams(0,-2,1));
   LinearLayout.LayoutParams bp=new LinearLayout.LayoutParams(-1,-2);
@@ -93,15 +93,15 @@ public class LoginActivity extends FlowActivity {
    LinearLayout fallbackBox=SoundFlowUi.column(this);
    fallbackBox.setGravity(Gravity.CENTER);
    fallbackBox.setPadding(dp(24),dp(32),dp(24),dp(24));
-   TextView fallbackTitle=SoundFlowUi.text(this,"WebView недоступен",18,SoundFlowUi.TEXT,true);
+   TextView fallbackTitle=SoundFlowUi.text(this,L10n.t("WebView недоступен","WebView unavailable"),18,SoundFlowUi.TEXT,true);
    fallbackTitle.setGravity(Gravity.CENTER);
-   TextView fallback=SoundFlowUi.text(this,"Установите или обновите Android System WebView и откройте вход заново.",14,SoundFlowUi.MUTED,false);
+   TextView fallback=SoundFlowUi.text(this,L10n.t("Установите или обновите Android System WebView и откройте вход заново.","Install or update Android System WebView and reopen sign-in."),14,SoundFlowUi.MUTED,false);
    fallback.setGravity(Gravity.CENTER);
    fallbackBox.addView(fallbackTitle);
    SoundFlowUi.gap(fallbackBox,8);
    fallbackBox.addView(fallback);
    webCol.addView(fallbackBox,new LinearLayout.LayoutParams(-1,0,1));
-   setStatus("Компонент входа недоступен.",false);
+   setStatus(L10n.t("Компонент входа недоступен.","Sign-in component is unavailable."),false);
   }
   webCard.addView(webCol,new FrameLayout.LayoutParams(-1,-1));
   LinearLayout.LayoutParams wp=new LinearLayout.LayoutParams(-1,0,1);
@@ -126,11 +126,11 @@ public class LoginActivity extends FlowActivity {
    }
   });
   web.setWebViewClient(new WebViewClient(){
-   @Override public boolean shouldOverrideUrlLoading(WebView v,WebResourceRequest r){if(!r.isForMainFrame())return false;boolean ok=AuthCapture.site(r.getUrl().toString());if(!ok)setStatus("Этот переход недоступен. Используйте вход по email на сайте SoundCloud.",false);return !ok;}
+   @Override public boolean shouldOverrideUrlLoading(WebView v,WebResourceRequest r){if(!r.isForMainFrame())return false;boolean ok=AuthCapture.site(r.getUrl().toString());if(!ok)setStatus(L10n.t("Этот переход недоступен. Используйте вход по email на сайте SoundCloud.","This redirect is blocked. Sign in with email on the SoundCloud page."),false);return !ok;}
    @Override public WebResourceResponse shouldInterceptRequest(WebView v,WebResourceRequest r){observe(r);return null;}
    @Override public void onPageFinished(WebView v,String url){CookieManager.getInstance().flush();scanCookies();}
-   @Override public void onReceivedSslError(WebView v,SslErrorHandler h,SslError e){h.cancel();pageError="TLS_ERROR";setStatus("Ошибка сертификата. Соединение остановлено.",false);}
-   @Override public void onReceivedError(WebView v,WebResourceRequest r,WebResourceError e){if(r.isForMainFrame()){pageError="WEBVIEW_"+e.getErrorCode();setStatus("Страница недоступна. Проверьте подключение к интернету.",false);}}
+   @Override public void onReceivedSslError(WebView v,SslErrorHandler h,SslError e){h.cancel();pageError="TLS_ERROR";setStatus(L10n.t("Ошибка сертификата. Соединение остановлено.","Certificate error. Connection stopped."),false);}
+   @Override public void onReceivedError(WebView v,WebResourceRequest r,WebResourceError e){if(r.isForMainFrame()){pageError="WEBVIEW_"+e.getErrorCode();setStatus(L10n.t("Страница недоступна. Проверьте подключение к интернету.","Page unavailable. Check your internet connection."),false);}}
    @Override public void onReceivedHttpError(WebView v,WebResourceRequest r,WebResourceResponse e){if(r.isForMainFrame())pageError="HTTP_"+e.getStatusCode();}
   });
   try{ServiceWorkerController.getInstance().setServiceWorkerClient(new ServiceWorkerClient(){@Override public WebResourceResponse shouldInterceptRequest(WebResourceRequest r){observe(r);return null;}});}catch(UnsupportedOperationException unavailable){}
@@ -149,14 +149,14 @@ public class LoginActivity extends FlowActivity {
   for(String url:urls){String auth=AuthCapture.cookie(CookieManager.getInstance().getCookie(url));if(!auth.isEmpty()){cookieFound=true;offer(auth,lastClient,"COOKIE");}}
  }
  private void offer(String auth,String client,String from){if(done||confirming)return;String key=auth+"|"+client;if(attempted.contains(key)||queue.size()>=12)return;for(Candidate c:queue)if(c.auth.equals(auth)&&c.client.equals(client))return;queue.add(new Candidate(auth,client,from));next();}
- private void next(){if(done||checking||confirming||queue.isEmpty())return;Candidate c=queue.removeFirst();String key=c.auth+"|"+c.client;if(attempted.size()>=32)return;attempted.add(key);checking=true;source=c.source;setStatus("Проверяем аккаунт SoundCloud…",true);lastCheck="CHECKING";
-  worker.execute(()->{try{ScApi verifier=createVerifier(c.auth,c.client);JSONObject me=verifier.me();Candidate confirmed=new Candidate(c.auth,verifier.effectiveClient(),c.source);if(me.optLong("id",0)<=0)throw new org.json.JSONException("Missing account id");handler.post(()->{if(done||isFinishing())return;checking=false;confirming=true;lastCheck="HTTP_200";setStatus("Подключаем аккаунт…",true);save(confirmed,me);});}
-   catch(Exception e){final String result=errorCode(e);handler.post(()->{if(done)return;checking=false;lastCheck=result;setStatus("Сессия найдена, но SoundCloud её не подтвердил ("+result+"). Нажмите «Готово» для повтора.",false);next();});}});
+ private void next(){if(done||checking||confirming||queue.isEmpty())return;Candidate c=queue.removeFirst();String key=c.auth+"|"+c.client;if(attempted.size()>=32)return;attempted.add(key);checking=true;source=c.source;setStatus(L10n.t("Проверяем аккаунт SoundCloud…","Verifying SoundCloud account…"),true);lastCheck="CHECKING";
+  worker.execute(()->{try{ScApi verifier=createVerifier(c.auth,c.client);JSONObject me=verifier.me();Candidate confirmed=new Candidate(c.auth,verifier.effectiveClient(),c.source);if(me.optLong("id",0)<=0)throw new org.json.JSONException("Missing account id");handler.post(()->{if(done||isFinishing())return;checking=false;confirming=true;lastCheck="HTTP_200";setStatus(L10n.t("Подключаем аккаунт…","Connecting account…"),true);save(confirmed,me);});}
+   catch(Exception e){final String result=errorCode(e);handler.post(()->{if(done)return;checking=false;lastCheck=result;setStatus(L10n.t("Сессия найдена, но SoundCloud её не подтвердил ("+result+"). Нажмите «Готово» для повтора.","Session found, but SoundCloud did not confirm it ("+result+"). Tap Done to retry."),false);next();});}});
  }
  protected ScApi createVerifier(String auth,String client){return new ScApi(this,auth,client);}
- private void save(Candidate c,JSONObject me){try{String previous=getSharedPreferences("profile",0).getString("id","");if(!previous.isEmpty()&&!previous.equals(me.optString("id"))){confirming=false;setStatus("Это другой аккаунт. Сначала выйдите из прежнего аккаунта в настройках профиля.",false);return;}Session.put(this,c.auth,c.client);getSharedPreferences("profile",0).edit().putString("id",me.optString("id")).putString("name",me.optString("username","SoundCloud")).apply();if(!c.client.isEmpty())getSharedPreferences("web_config",0).edit().putString("id",c.client).putLong("at",System.currentTimeMillis()).apply();done=true;CookieManager.getInstance().flush();setResult(RESULT_OK);finish();}catch(Exception e){confirming=false;lastCheck="STORE_ERROR";setStatus("Не удалось сохранить сессию. Попробуйте ещё раз.",false);}}
- private void ready(){if(!webReady){setStatus("Компонент входа недоступен.",false);return;}if(done||confirming)return;if(checking){setStatus("Идёт проверка сессии…",true);return;}attempted.clear();scanCookies();if(checking)return;openLibrary();}
- private void openLibrary(){if(!webReady)return;if(done||checking||confirming)return;waiting=true;setStatus("Открываем библиотеку сайта, чтобы обнаружить сессию…",true);web.loadUrl("https://soundcloud.com/you/likes");handler.postDelayed(()->{if(done||checking||confirming||!waiting)return;waiting=false;setStatus("Если вход выполнен, но подключения нет, проверьте сеть и нажмите «Готово» ещё раз.",false);},12000);}
+ private void save(Candidate c,JSONObject me){try{String previous=getSharedPreferences("profile",0).getString("id","");if(!previous.isEmpty()&&!previous.equals(me.optString("id"))){confirming=false;setStatus(L10n.t("Это другой аккаунт. Сначала выйдите из прежнего аккаунта в настройках профиля.","This is a different account. Sign out of the previous account in profile settings first."),false);return;}Session.put(this,c.auth,c.client);getSharedPreferences("profile",0).edit().putString("id",me.optString("id")).putString("name",me.optString("username","SoundCloud")).apply();if(!c.client.isEmpty())getSharedPreferences("web_config",0).edit().putString("id",c.client).putLong("at",System.currentTimeMillis()).apply();done=true;CookieManager.getInstance().flush();setResult(RESULT_OK);finish();}catch(Exception e){confirming=false;lastCheck="STORE_ERROR";setStatus(L10n.t("Не удалось сохранить сессию. Попробуйте ещё раз.","Could not save session. Please try again."),false);}}
+ private void ready(){if(!webReady){setStatus(L10n.t("Компонент входа недоступен.","Sign-in component is unavailable."),false);return;}if(done||confirming)return;if(checking){setStatus(L10n.t("Идёт проверка сессии…","Checking session…"),true);return;}attempted.clear();scanCookies();if(checking)return;openLibrary();}
+ private void openLibrary(){if(!webReady)return;if(done||checking||confirming)return;waiting=true;setStatus(L10n.t("Открываем библиотеку сайта, чтобы обнаружить сессию…","Opening your SoundCloud library to detect the session…"),true);web.loadUrl("https://soundcloud.com/you/likes");handler.postDelayed(()->{if(done||checking||confirming||!waiting)return;waiting=false;setStatus(L10n.t("Если вход выполнен, но подключения нет, проверьте сеть и нажмите «Готово» ещё раз.","If you signed in but did not connect, check your network and tap Done again."),false);},12000);}
  private static String errorCode(Exception e){if(e instanceof ScApi.ApiError)return "HTTP_"+((ScApi.ApiError)e).status;if(e instanceof java.net.SocketTimeoutException)return "TIMEOUT";if(e instanceof javax.net.ssl.SSLException)return "TLS_ERROR";if(e instanceof java.net.UnknownHostException)return "DNS_ERROR";if(e instanceof org.json.JSONException)return "PARSE_ERROR";return "NETWORK_ERROR";}
  @Override protected void onDestroy(){done=true;handler.removeCallbacksAndMessages(null);queue.clear();attempted.clear();worker.shutdownNow();if(webReady)try{ServiceWorkerController.getInstance().setServiceWorkerClient(new ServiceWorkerClient(){public WebResourceResponse shouldInterceptRequest(WebResourceRequest r){return null;}});}catch(UnsupportedOperationException unavailable){}if(web!=null){web.stopLoading();web.destroy();web=null;}super.onDestroy();}
  @SuppressWarnings("deprecation")

@@ -22,7 +22,7 @@ public final class Session {
  public static void put(Context c,String token,String client)throws Exception{
   Cipher cipher=Cipher.getInstance("AES/GCM/NoPadding");cipher.init(Cipher.ENCRYPT_MODE,key());
   String value=Base64.encodeToString(cipher.getIV(),Base64.NO_WRAP)+":"+Base64.encodeToString(cipher.doFinal(token.getBytes("UTF-8")),Base64.NO_WRAP);
-  if(!c.getSharedPreferences("session",0).edit().putString("encrypted",value).putString("client",client.matches("[A-Za-z0-9_-]{16,256}")?client:"").commit())throw new Exception("Не удалось сохранить сессию");
+  if(!c.getSharedPreferences("session",0).edit().putString("encrypted",value).putString("client",client.matches("[A-Za-z0-9_-]{16,256}")?client:"").commit())throw new Exception(L10n.t("Не удалось сохранить сессию","Could not save session"));
  }
  /** Non-secret actual WebView UA, saved only when a visible browser is opened. */
  public static void rememberBrowser(Context c,String agent){if(agent!=null&&agent.length()<=1024&&!agent.contains("\r")&&!agent.contains("\n"))c.getSharedPreferences("session",0).edit().putString("browserAgent",agent).apply();}

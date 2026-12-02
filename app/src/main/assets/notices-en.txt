@@ -1,0 +1,7 @@
+SoundFlow is an independent client for SoundCloud and local music.
+
+Application license: GNU GPL v3.
+
+Uses AndroidX Media3 / ExoPlayer (Apache 2.0), materials from KittyTune (GPL v3), and earlier SoundCloud-Android (MIT). Author credits and full license texts are available below.
+
+Code licenses do not grant rights to music. SoundFlow is not affiliated with SoundCloud.

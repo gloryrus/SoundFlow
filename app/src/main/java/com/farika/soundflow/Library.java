@@ -22,7 +22,7 @@ public final class Library {
  public Library(Context c){context=c.getApplicationContext();prefs=c.getSharedPreferences("library",0);load();}
  private void load(){
   try{JSONArray a=new JSONArray(prefs.getString("tracks","[]"));
-   for(int i=0;i<a.length();i++){JSONObject t=a.getJSONObject(i);Track track=new Track(t.getString("uri"),t.getString("title"),t.optString("artist","Неизвестный исполнитель"),t.optLong("duration"),t.optBoolean("liked"));track.remote=compactRemote(t.optJSONObject("remote"));track.reason=t.optString("reason","");tracks.add(track);byUri.put(track.uri,track);}
+   for(int i=0;i<a.length();i++){JSONObject t=a.getJSONObject(i);Track track=new Track(t.getString("uri"),t.getString("title"),t.optString("artist",L10n.t("Неизвестный исполнитель","Unknown artist")),t.optLong("duration"),t.optBoolean("liked"));track.remote=compactRemote(t.optJSONObject("remote"));track.reason=t.optString("reason","");tracks.add(track);byUri.put(track.uri,track);}
    JSONObject p=new JSONObject(prefs.getString("playlists","{}")); Iterator<String> it=p.keys();
    while(it.hasNext()){String n=it.next();JSONArray ar=p.getJSONArray(n);ArrayList<String> ids=new ArrayList<>();for(int i=0;i<ar.length();i++)ids.add(ar.getString(i));playlists.put(n,ids);}
   }catch(JSONException ignored){}

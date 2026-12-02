@@ -27,26 +27,26 @@ final class ClearStreamCache {
  }
  private ClearStreamCache(){}
  static Result save(ScApi.Stream stream,DataSource.Factory network,SimpleCache cache,File folder,OfflineStore.Progress progress,Check check)throws Exception{
-  if(stream.preview)throw new IOException("SoundCloud выдал только превью");
+  if(stream.preview)throw new IOException(L10n.t("SoundCloud выдал только превью","SoundCloud returned only a preview"));
   if(stream.drm())throw new IOException("CLEAR_STREAM_ENCRYPTED");
   check.run();String url=stream.url;long duration=stream.duration;
-  if(!ScApi.trusted(url))throw new IOException("Неподдерживаемый адрес аудиопотока");
+  if(!ScApi.trusted(url))throw new IOException(L10n.t("Неподдерживаемый адрес аудиопотока","Unsupported audio stream address"));
   if(stream.hls){
    HlsMediaPlaylist media=null;HashSet<String> seen=new HashSet<>();
    for(int depth=0;depth<4;depth++){
-    check.run();if(!seen.add(url))throw new IOException("Цикл HLS");
+    check.run();if(!seen.add(url))throw new IOException(L10n.t("Цикл HLS","HLS redirect loop"));
     HlsPlaylist parsed=new HlsPlaylistParser().parse(Uri.parse(url),new ByteArrayInputStream(readManifest(network,url)));
     if(parsed instanceof HlsMediaPlaylist){media=(HlsMediaPlaylist)parsed;break;}
     HlsMultivariantPlaylist master=(HlsMultivariantPlaylist)parsed;
     if(!master.sessionKeyDrmInitData.isEmpty())throw new IOException("CLEAR_STREAM_ENCRYPTED");
     String child="";for(HlsMultivariantPlaylist.Rendition audio:master.audios)if(audio.url!=null){child=audio.url.toString();break;}
     if(child.isEmpty()&&!master.variants.isEmpty())child=master.variants.get(0).url.toString();
-    if(child.isEmpty())throw new IOException("Пустой HLS master");url=trustedChild(url,child);
+    if(child.isEmpty())throw new IOException(L10n.t("Пустой HLS master","Empty HLS master playlist"));url=trustedChild(url,child);
    }
-   if(media==null||!media.hasEndTag||media.segments.isEmpty())throw new IOException("Неполный или живой HLS-поток");
+   if(media==null||!media.hasEndTag||media.segments.isEmpty())throw new IOException(L10n.t("Неполный или живой HLS-поток","Incomplete or live HLS stream"));
    if(media.protectionSchemes!=null)throw new IOException("CLEAR_STREAM_ENCRYPTED");
    long actualDuration=media.durationUs/1000;
-   if(actualDuration<=0||StreamPolicy.preview(false,"ALLOW",actualDuration,duration))throw new IOException("Неполный HLS-аудиопоток");
+   if(actualDuration<=0||StreamPolicy.preview(false,"ALLOW",actualDuration,duration))throw new IOException(L10n.t("Неполный HLS-аудиопоток","Incomplete HLS audio stream"));
    for(HlsMediaPlaylist.Segment segment:media.segments){
     validateSegment(url,segment);
     if(segment.initializationSegment!=null)validateSegment(url,segment.initializationSegment);
@@ -58,11 +58,11 @@ final class ClearStreamCache {
   Downloader downloader=downloader(item,stream.hls,writer);
   try{
    downloader.download((length,bytes,percent)->{
-    try{check.run();if(folder.getUsableSpace()<24*1024*1024L)throw new IOException("Недостаточно памяти");progress.update(percent<0?-1:Math.min(99,(int)percent));}
+    try{check.run();if(folder.getUsableSpace()<24*1024*1024L)throw new IOException(L10n.t("Недостаточно памяти","Not enough storage space"));progress.update(percent<0?-1:Math.min(99,(int)percent));}
     catch(IOException error){downloader.cancel();throw new Cancelled(error);}
    });
   }catch(Cancelled error){throw (IOException)error.getCause();}
-  check.run();if(cache.getCacheSpace()<=0)throw new EOFException("Неполный аудиофайл");
+  check.run();if(cache.getCacheSpace()<=0)throw new EOFException(L10n.t("Неполный аудиофайл","Incomplete audio file"));
   // Verify every referenced resource without any network fallback before marking ready.
   downloader(item,stream.hls,OfflineStore.cacheOnly(cache)).download((length,bytes,percent)->{
    try{check.run();}catch(IOException error){throw new Cancelled(error);}
@@ -77,11 +77,11 @@ final class ClearStreamCache {
   trustedChild(base,segment.url);
  }
  private static String trustedChild(String base,String child)throws IOException{
-  try{String url=new URI(base).resolve(child).toString();if(!ScApi.trusted(url))throw new IOException("Неподдерживаемый адрес HLS");return url;}
-  catch(java.net.URISyntaxException error){throw new IOException("Некорректный адрес HLS",error);}
+  try{String url=new URI(base).resolve(child).toString();if(!ScApi.trusted(url))throw new IOException(L10n.t("Неподдерживаемый адрес HLS","Unsupported HLS address"));return url;}
+  catch(java.net.URISyntaxException error){throw new IOException(L10n.t("Некорректный адрес HLS","Invalid HLS address"),error);}
  }
  private static byte[] readManifest(DataSource.Factory factory,String url)throws IOException{
-  if(!ScApi.trusted(url))throw new IOException("Неподдерживаемый адрес HLS");
+  if(!ScApi.trusted(url))throw new IOException(L10n.t("Неподдерживаемый адрес HLS","Unsupported HLS address"));
   DataSource source=factory.createDataSource();
   try{source.open(new DataSpec(Uri.parse(url)));ByteArrayOutputStream out=new ByteArrayOutputStream();byte[] buffer=new byte[8192];int n;
    while((n=source.read(buffer,0,buffer.length))!=C.RESULT_END_OF_INPUT){if(out.size()+n>2*1024*1024)throw new IOException("HLS metadata too large");out.write(buffer,0,n);}return out.toByteArray();

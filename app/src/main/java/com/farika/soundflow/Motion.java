@@ -19,7 +19,7 @@ final class Motion {
   closing.remove(dialog);
   if(!enabled(v.getContext())){v.setAlpha(1);v.setTranslationY(0);v.setScaleX(1);v.setScaleY(1);return;}
   float h=sheetHeight(v);
-  v.setAlpha(.92f);v.setScaleX(1);v.setScaleY(1);v.setTranslationY(h);
+  v.setAlpha(0f);v.setScaleX(1);v.setScaleY(1);v.setTranslationY(h);
   v.animate().alpha(1).translationY(0).setDuration(360).setInterpolator(emphasized()).start();
  }
 
@@ -133,5 +133,5 @@ final class Motion {
  static void enter(View v){v.animate().cancel();if(!enabled(v.getContext())){v.setAlpha(1);v.setTranslationY(0);return;}v.setAlpha(0);v.setTranslationY(SoundFlowUi.dp(v.getContext(),18));v.animate().alpha(1).translationY(0).setDuration(180).setInterpolator(new android.view.animation.PathInterpolator(.2f,0f,0f,1f)).start();}
  static void pulse(View v){if(v==null||!enabled(v.getContext()))return;v.animate().cancel();v.setScaleX(.84f);v.setScaleY(.84f);v.animate().scaleX(1).scaleY(1).setDuration(230).setInterpolator(new OvershootInterpolator(.8f)).start();}
  static void trackChange(View v,int direction){if(v==null)return;v.animate().cancel();if(!enabled(v.getContext())){v.setAlpha(1);v.setTranslationX(0);v.setScaleX(1);v.setScaleY(1);return;}v.setAlpha(.25f);v.setScaleX(.97f);v.setScaleY(.97f);v.setTranslationX(Math.min(SoundFlowUi.dp(v.getContext(),80),Math.max(SoundFlowUi.dp(v.getContext(),28),v.getWidth()*.18f))*direction);v.animate().alpha(1).translationX(0).scaleX(1).scaleY(1).setDuration(180).setInterpolator(new DecelerateInterpolator()).start();}
- static String version(Context c){try{return c.getPackageManager().getPackageInfo(c.getPackageName(),0).versionName;}catch(Exception e){return "неизвестная версия";}}
+ static String version(Context c){try{return c.getPackageManager().getPackageInfo(c.getPackageName(),0).versionName;}catch(Exception e){return L10n.t("неизвестная версия","unknown version");}}
 }

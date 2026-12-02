@@ -7,8 +7,8 @@ android {
     buildFeatures { buildConfig true }
     compileSdk 35
     buildToolsVersion '35.0.0'
-    defaultConfig { applicationId 'com.farika.soundflow'; minSdk 26; targetSdk 35; versionCode 42; versionName '1.2.0'; buildConfigField 'String', 'SOURCE_URL', groovy.json.JsonOutput.toJson(sourceUrl); testInstrumentationRunner 'com.farika.soundflow.LabSmoke' }
-    testOptions { unitTests.includeAndroidResources = true; unitTests.all { systemProperty "robolectric.dependency.repo.url", "https://repo.maven.apache.org/maven2"; systemProperty "soundflow.previewDir", System.getProperty("soundflow.previewDir", file("build/visual-previews").absolutePath) } }
+    defaultConfig { applicationId 'com.farika.soundflow'; minSdk 26; targetSdk 35; versionCode 43; versionName '1.2.1'; buildConfigField 'String', 'SOURCE_URL', groovy.json.JsonOutput.toJson(sourceUrl); testInstrumentationRunner 'com.farika.soundflow.LabSmoke' }
+    testOptions { unitTests.includeAndroidResources = true; unitTests.all { jvmArgs '-Duser.language=ru', '-Duser.country=RU'; systemProperty "robolectric.dependency.repo.url", "https://repo.maven.apache.org/maven2"; systemProperty "soundflow.previewDir", System.getProperty("soundflow.previewDir", file("build/visual-previews").absolutePath) } }
     compileOptions { sourceCompatibility JavaVersion.VERSION_1_8; targetCompatibility JavaVersion.VERSION_1_8 }
     signingConfigs {
         if (releaseStore) {

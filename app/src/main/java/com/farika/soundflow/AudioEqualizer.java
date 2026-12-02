@@ -11,7 +11,7 @@ final class AudioEqualizer {
  static String key(int frequency){return "hz_"+frequency;}
  Processor createProcessor(){Processor p=new Processor();processor=p;return p;}
  boolean enabled(){return settings.enabled;}boolean available(){Processor p=processor;return p!=null&&p.configured;}
- String issue(){return "Начните воспроизведение. Эквалайзер работает в PCM-аудиотракте этого плеера.";}
+ String issue(){return L10n.t("Начните воспроизведение. Эквалайзер работает в PCM-аудиотракте этого плеера.","Start playback. The equalizer runs in this player's PCM audio pipeline.");}
  int[] frequencies(){int[] f=new int[EqKernel.HZ.length];for(int i=0;i<f.length;i++)f[i]=EqKernel.HZ[i]*1000;return f;}
  int[] range(){return new int[]{-1200,1200};}
  int gain(int frequency){for(int i=0;i<EqKernel.HZ.length;i++)if(frequency==EqKernel.HZ[i]*1000)return settings.gains[i];return 0;}

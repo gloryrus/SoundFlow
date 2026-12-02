@@ -1,4 +1,4 @@
-# Сборка SoundFlow 1.2.0
+# Сборка SoundFlow 1.2.1
 
 ## На компьютере в VS Code
 1. Откройте папку `SoundFlow`, в которой лежит `gradlew.bat`.
@@ -21,11 +21,11 @@ chmod +x gradlew
 Локальная сборка `assembleRelease` без переменных подписи (`SOUNDFLOW_KEYSTORE` и др.) создаёт неподписанный APK. Для устанавливаемого подписанного релиза используйте собственный ключ или настроенный GitHub Actions.
 
 ## Через GitHub Actions
-При пуше в `main` workflow `.github/workflows/build-apk.yml` автоматически соберёт и проверит подписанный `SoundFlow-1.2.0.apk`, создаст тег `v1.2.0` и опубликует Release с контрольной суммой SHA-256. Подробности: [GITHUB-RELEASE-RU.md](GITHUB-RELEASE-RU.md).
+При пуше в `main` workflow `.github/workflows/build-apk.yml` автоматически соберёт и проверит подписанный `SoundFlow-1.2.1.apk`, создаст тег `v1.2.1` и опубликует Release с контрольной суммой SHA-256. Подробности: [GITHUB-RELEASE-RU.md](GITHUB-RELEASE-RU.md).
 
 ```powershell
 git add -A
-git commit -m "SoundFlow 1.2.0"
+git commit -m "SoundFlow 1.2.1"
 git push origin main
 ```
 
