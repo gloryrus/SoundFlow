@@ -28,7 +28,7 @@ public class ScApi {
  public ScApi(Context c,String token,String client){context=c.getApplicationContext();overrideToken=token;overrideClient=client;}
  public static class ApiError extends IOException { public String stage="REQUEST";public ApiError at(String value){stage=value;return this;}public String reason="",responseKind="UNKNOWN",endpoint="OTHER";public boolean verificationRequired;String challengeUrl="";public long retryAfterMs=0;public final int status;ApiError(int s){super("SoundCloud: HTTP "+s+(s==401?L10n.t(". Войдите заново.",". Please sign in again."):s==403?L10n.t(". Нет доступа к этому ресурсу.",". Access to this resource was denied."):s==429?L10n.t(". Слишком много запросов, попробуйте позже.",". Too many requests, try again later."):""));status=s;} }
  public static class Page { public final ArrayList<Library.Track> tracks=new ArrayList<>();public final ArrayList<JSONObject> playlists=new ArrayList<>();public final ArrayList<JSONObject> users=new ArrayList<>();public String next="",note=""; }
- public static boolean trusted(String url){try{URI u=new URI(url);String h=u.getHost();return "https".equals(u.getScheme())&&u.getRawUserInfo()==null&&h!=null&&(h.equals("soundcloud.com")||h.endsWith(".soundcloud.com")||h.equals("sndcdn.com")||h.endsWith(".sndcdn.com")||h.equals("playback.media-streaming.soundcloud.cloud"))&&(u.getPort()==-1||u.getPort()==443);}catch(Exception e){return false;}}
+ public static boolean trusted(String url){try{URI u=new URI(url);String h=u.getHost();return "https".equals(u.getScheme())&&u.getRawUserInfo()==null&&h!=null&&(h.equals("soundcloud.com")||h.endsWith(".soundcloud.com")||h.equals("sndcdn.com")||h.endsWith(".sndcdn.com")||h.equals("playback.media-streaming.soundcloud.cloud")||h.endsWith(".media-streaming.soundcloud.cloud"))&&(u.getPort()==-1||u.getPort()==443);}catch(Exception e){return false;}}
  private static boolean apiHost(URL u){return "api-v2.soundcloud.com".equals(u.getHost())||"api.soundcloud.com".equals(u.getHost());}
  protected HttpURLConnection openConnection(URL url)throws IOException{return (HttpURLConnection)url.openConnection();}
  protected int connectTimeoutMs(){return 10000;}
@@ -36,11 +36,12 @@ public class ScApi {
  protected void beforeRequest(String method)throws IOException{}
  protected void prepareApiConnection(HttpURLConnection connection)throws IOException{}
  protected ScApi credentialApi(String token,String client){return new ScApi(context,token,client);}
- private HttpURLConnection connect(String url,String method,byte[] body)throws Exception{return connect(url,method,body,0,"");}
- private HttpURLConnection connect(String url,String method,byte[] body,long offset,String validator)throws Exception{
+ private HttpURLConnection connect(String url,String method,byte[] body)throws Exception{return connect(url,method,body,0,"",true);}
+ private HttpURLConnection connect(String url,String method,byte[] body,long offset,String validator)throws Exception{return connect(url,method,body,offset,validator,true);}
+ private HttpURLConnection connect(String url,String method,byte[] body,long offset,String validator,boolean useCaches)throws Exception{
   for(int redirect=0;redirect<6;redirect++){
    if(!trusted(url))throw new IOException(L10n.t("Остановлен переход на посторонний сервер","Blocked redirect to an untrusted server"));
-   beforeRequest(method);URL u=new URL(url);HttpURLConnection c=openConnection(u);try{c.setInstanceFollowRedirects(false);c.setConnectTimeout(connectTimeoutMs());c.setReadTimeout(readTimeoutMs());c.setRequestMethod(method);c.setRequestProperty("User-Agent","api.soundcloud.com".equals(u.getHost())?"SoundFlow/1.2.1 Android":"Mozilla/5.0");c.setRequestProperty("Accept","application/json, audio/*;q=0.9, */*;q=0.5");c.setRequestProperty("Connection","keep-alive");
+   beforeRequest(method);URL u=new URL(url);HttpURLConnection c=openConnection(u);try{c.setInstanceFollowRedirects(false);c.setUseCaches(useCaches);c.setConnectTimeout(connectTimeoutMs());c.setReadTimeout(readTimeoutMs());c.setRequestMethod(method);c.setRequestProperty("User-Agent","api.soundcloud.com".equals(u.getHost())?"SoundFlow/1.2.2 Android":"Mozilla/5.0");c.setRequestProperty("Accept","application/json, audio/*;q=0.9, */*;q=0.5");c.setRequestProperty("Connection","keep-alive");
    if(apiHost(u)){String t=overrideToken==null?Session.get(context):overrideToken;if(!t.isEmpty()){String auth=AuthCapture.authorization(t);if(auth.isEmpty())auth=AuthCapture.authorization("OAuth "+t);if(!auth.isEmpty())c.setRequestProperty("Authorization",auth);}}
    if("api-v2.soundcloud.com".equals(u.getHost())){c.setRequestProperty("Origin","https://soundcloud.com");c.setRequestProperty("Referer","https://soundcloud.com/");}
    if(apiHost(u))prepareApiConnection(c);
@@ -57,9 +58,10 @@ public class ScApi {
   return "gzip".equalsIgnoreCase(c.getContentEncoding())?new GZIPInputStream(raw):raw;
  }
  private static String errorEndpoint(URL u){String path=u.getPath();if(!apiHost(u))return "WEB_CONFIG";if("/me".equals(path))return "ACCOUNT";if(path.contains("/track_likes/"))return "TRACK_LIKE";if(path.startsWith("/playlists"))return "PLAYLIST";return "API_OTHER";}
- private byte[] read(String url,int max)throws Exception{
+ private byte[] read(String url,int max)throws Exception{return read(url,max,true);}
+ private byte[] read(String url,int max,boolean useCaches)throws Exception{
   for(int attempt=0;;attempt++){
-   HttpURLConnection c=connect(url,"GET",null);
+   HttpURLConnection c=connect(url,"GET",null,0,"",useCaches);
    try(InputStream in=responseStream(c,c.getInputStream());ByteArrayOutputStream out=new ByteArrayOutputStream()){
     byte[] buf=new byte[16384];int n,total=0;
     while((n=in.read(buf))!=-1){total+=n;if(total>max)throw new IOException(L10n.t("Ответ слишком большой","Response too large"));out.write(buf,0,n);}
@@ -86,9 +88,11 @@ public class ScApi {
   URL u=new URL(url);if(!apiHost(u)||!trusted(url))throw new IOException(L10n.t("Недопустимый адрес API","Invalid API address"));
   if("api-v2.soundcloud.com".equals(u.getHost())){String id=enc(clientId());if(url.matches(".*[?&]client_id=.*"))url=url.replaceAll("([?&])client_id=[^&#]*","$1client_id="+id);else url+=(url.contains("?")?"&":"?")+"client_id="+id;}return url;
  }
- private String get(String path)throws Exception{try{return new String(read(apiUrl(path),8*1024*1024),"UTF-8");}catch(ApiError e){if(e.status!=401||overrideToken!=null||!recoverSession())throw e;return new String(read(apiUrl(path),8*1024*1024),"UTF-8");}}
+ private String get(String path)throws Exception{return get(path,true);}
+ private String getNoCache(String path)throws Exception{return get(path,false);}
+ private String get(String path,boolean useCaches)throws Exception{try{return new String(read(apiUrl(path),8*1024*1024,useCaches),"UTF-8");}catch(ApiError e){if(e.status!=401||overrideToken!=null||!recoverSession())throw e;return new String(read(apiUrl(path),8*1024*1024,false),"UTF-8");}}
  private static final Object recoveryLock=new Object();private static long lastRecovery;private static String recoveryOwner="";
- private boolean recoverSession(){synchronized(recoveryLock){clearStreamCache();String owner=context.getSharedPreferences("profile",0).getString("id","");if(owner.isEmpty())return false;long now=android.os.SystemClock.elapsedRealtime();if(owner.equals(recoveryOwner)&&now-lastRecovery<30000)return false;lastRecovery=now;recoveryOwner=owner;try{String cookie=AuthCapture.cookie(android.webkit.CookieManager.getInstance().getCookie("https://soundcloud.com/"));String saved=Session.get(context);context.getSharedPreferences("web_config",0).edit().putLong("at",0).commit();String freshClient=credentialApi("",null).effectiveClient();java.util.LinkedHashSet<String> candidates=new java.util.LinkedHashSet<>();if(!cookie.isEmpty())candidates.add(cookie);if(!saved.isEmpty())candidates.add(saved);for(String candidate:candidates){try{ScApi check=credentialApi(candidate,freshClient);if(owner.equals(check.me().optString("id"))&&owner.equals(context.getSharedPreferences("profile",0).getString("id",""))){Session.put(context,candidate,freshClient);return true;}}catch(Exception ignored){}}}catch(Exception ignored){}return false;}}
+ private boolean recoverSession(){synchronized(recoveryLock){clearStreamCache();String owner=context.getSharedPreferences("profile",0).getString("id","");String key=owner.isEmpty()?"anon":owner;long now=android.os.SystemClock.elapsedRealtime();if(key.equals(recoveryOwner)&&now-lastRecovery<30000)return false;lastRecovery=now;recoveryOwner=key;try{context.getSharedPreferences("web_config",0).edit().putLong("at",0).commit();String freshClient=credentialApi("",null).effectiveClient();if(owner.isEmpty())return freshClient!=null&&!freshClient.isEmpty();String cookie=AuthCapture.cookie(android.webkit.CookieManager.getInstance().getCookie("https://soundcloud.com/"));String saved=Session.get(context);java.util.LinkedHashSet<String> candidates=new java.util.LinkedHashSet<>();if(!cookie.isEmpty())candidates.add(cookie);if(!saved.isEmpty())candidates.add(saved);for(String candidate:candidates){try{ScApi check=credentialApi(candidate,freshClient);if(owner.equals(check.me().optString("id"))&&owner.equals(context.getSharedPreferences("profile",0).getString("id",""))){Session.put(context,candidate,freshClient);return true;}}catch(Exception ignored){}}}catch(Exception ignored){}return false;}}
 
  private static String enc(String s)throws Exception{return URLEncoder.encode(s,"UTF-8");}
  public JSONObject me()throws Exception{return new JSONObject(get("/me"));}
@@ -151,15 +155,17 @@ public class ScApi {
  }
  public Stream playable(Library.Track track)throws Exception{return playable(track,false);}
  public Stream playable(Library.Track track,boolean offline)throws Exception{
-  final boolean useCache=getClass()==ScApi.class&&!offline&&!track.id().isEmpty();
-  final String cacheKey=useCache?context.getSharedPreferences("profile",0).getString("id","")+":"+track.id():"";
+  String trackId=track.id();if(trackId.isEmpty()&&track.uri!=null&&track.uri.startsWith("sc:"))trackId=track.uri.substring(3);
+  if(!trackId.matches("[0-9]{1,20}"))throw new IOException(L10n.t("Некорректный идентификатор трека","Invalid track identifier"));
+  final boolean useCache=getClass()==ScApi.class&&!offline;
+  final String cacheKey=useCache?context.getSharedPreferences("profile",0).getString("id","")+":"+trackId:"";
   if(useCache){
    synchronized(streamCache){
     CachedStream hit=streamCache.get(cacheKey);
     if(hit!=null&&System.currentTimeMillis()<hit.expiresAt)return hit.stream;
    }
   }
-  JSONObject fresh;try{fresh=new JSONObject(get("/tracks/"+enc(track.id())+"?representation=full"));}catch(ApiError e){throw e.at("TRACK");}
+  JSONObject fresh;try{fresh=new JSONObject(getNoCache("/tracks/"+enc(trackId)+"?representation=full"));}catch(ApiError e){throw e.at("TRACK");}
   if(!fresh.optBoolean("streamable",true)||"BLOCK".equalsIgnoreCase(fresh.optString("policy")))throw new IOException(L10n.t("SoundCloud не разрешает воспроизведение в текущем регионе или аккаунте","SoundCloud does not allow playback in the current region or account"));
   JSONObject media=fresh.optJSONObject("media");JSONArray trans=media==null?null:media.optJSONArray("transcodings");if(trans==null)throw new IOException(L10n.t("У трека нет доступного потока","No stream is available for this track"));
   ArrayList<JSONObject> candidates=new ArrayList<>();boolean otherDrm=false;
@@ -172,12 +178,12 @@ public class ScApi {
    // Never silently fall back to a short preview when a full supported variant was advertised.
    if(hasFull&&isPreview(chosen,policy,fullDuration))continue;
    String raw=chosen.getString("url"),auth=fresh.optString("track_authorization","");if(!auth.isEmpty())raw+=(raw.contains("?")?"&":"?")+"track_authorization="+enc(auth);
-   try{JSONObject result=new JSONObject(get(raw));String url=result.optString("url");if(!trusted(url))throw new IOException(L10n.t("SoundCloud вернул неподдерживаемый адрес аудио","SoundCloud returned an unsupported audio URL"));String protocol=chosen.getJSONObject("format").optString("protocol"),token="";
+   try{JSONObject result=new JSONObject(getNoCache(raw));String url=result.optString("url");if(!trusted(url))throw new IOException(L10n.t("SoundCloud вернул неподдерживаемый адрес аудио","SoundCloud returned an unsupported audio URL"));String protocol=chosen.getJSONObject("format").optString("protocol"),token="";
     if(StreamPolicy.encrypted(protocol)){if(!DrmBridge.supported())throw new IOException(L10n.t("Полный поток требует Widevine, недоступный на этом устройстве","Full stream requires Widevine, which is unavailable on this device"));token=result.optString("licenseAuthToken","");if(!StreamPolicy.tokenValid(token))throw new IOException(L10n.t("SoundCloud не выдал авторизацию Widevine-лицензии","SoundCloud did not issue Widevine license authorization"));}
     boolean preview=isPreview(chosen,policy,fullDuration);Stream stream=new Stream(url,!"progressive".equals(protocol),token,preview,chosen.optLong("duration",fresh.optLong("duration")));if(preview)stream.note=L10n.t("Превью "+Library.time(stream.duration)+(fullDuration>stream.duration?" из "+Library.time(fullDuration):"")+" · полная версия ограничена условиями SoundCloud, аккаунтом и регионом.","Preview "+Library.time(stream.duration)+(fullDuration>stream.duration?" of "+Library.time(fullDuration):"")+" · full track restricted by SoundCloud terms, account, or region.");
     if(useCache&&!stream.drm()&&!stream.preview)synchronized(streamCache){streamCache.put(cacheKey,new CachedStream(stream,System.currentTimeMillis()+STREAM_TTL_MS));}
     return stream;
-   }catch(ApiError e){if(e.status==401||e.status==429||e.status>=500)throw e;last=e;}catch(IOException e){last=e;}
+   }catch(ApiError e){if(e.status==401||e.status==429)throw e;last=e;}catch(IOException e){last=e;}
   }
   if(last!=null)throw last;throw new IOException(L10n.t("SoundCloud не предоставил совместимый поток","SoundCloud did not provide a compatible stream"));
  }

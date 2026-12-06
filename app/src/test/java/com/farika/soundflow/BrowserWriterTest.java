@@ -21,7 +21,7 @@ import static org.junit.Assert.*;
 @Config(sdk=28,manifest=Config.NONE,application=android.app.Application.class)
 public class BrowserWriterTest {
  static final String TOKEN="OAuth SYNTHETIC_WARM_TOKEN_12345",CLIENT="SYNTHETIC_WARM_CLIENT_12345";
- Activity activity;BrowserAccountWriter writer;final List<FakeWeb> browsers=new ArrayList<>();final List<Intent> done=new ArrayList<>();final List<String> failures=new ArrayList<>();boolean deny,noPoll;String diagPayload="";
+ Activity activity;BrowserAccountWriter writer;final List<FakeWeb> browsers=new ArrayList<>();final List<Intent> done=new ArrayList<>();final List<String> failures=new ArrayList<>();final List<Boolean> verifications=new ArrayList<>();boolean deny,noPoll;String diagPayload="",challengePayload="";
  public static class MemoryStore extends KeyStoreSpi {
   public Key engineGetKey(String a,char[] p){return new SecretKeySpec(new byte[32],"AES");}
   public Certificate[] engineGetCertificateChain(String a){return null;}public Certificate engineGetCertificate(String a){return null;}public Date engineGetCreationDate(String a){return new Date(0);}
@@ -38,14 +38,14 @@ public class BrowserWriterTest {
    if(js.startsWith("Boolean(location.protocol")){if(callback!=null)callback.onReceiveValue("true");}
    else if(js.startsWith("(window.__sc_hydration")){if(callback!=null)callback.onReceiveValue(JSONObject.quote(CLIENT));}
    else if(js.startsWith("(function()")){if(js.contains("O=\"PREPARE\""))prepares++;else{scripts++;lastScript=js;}}
-   else if(js.startsWith("JSON.stringify")){if(callback!=null&&!noPoll){String body=deny?"{\"ok\":false,\"status\":403,\"reason\":\"HTTP\"}":"{\"ok\":true,\"status\":204,\"playlist_id\":\"77\"}";try{JSONObject r=new JSONObject(body);if(!diagPayload.isEmpty())r.put("diag",new JSONObject(diagPayload));callback.onReceiveValue(JSONObject.quote(r.toString()));}catch(Exception e){throw new RuntimeException(e);}}}
+   else if(js.startsWith("JSON.stringify")){if(callback!=null&&!noPoll){String body=deny?"{\"ok\":false,\"status\":403,\"reason\":\"HTTP\"}":"{\"ok\":true,\"status\":204,\"playlist_id\":\"77\"}";try{JSONObject r=new JSONObject(body);if(!diagPayload.isEmpty())r.put("diag",new JSONObject(diagPayload));if(!challengePayload.isEmpty())r.put("challenge",challengePayload);callback.onReceiveValue(JSONObject.quote(r.toString()));}catch(Exception e){throw new RuntimeException(e);}}}
   }
   @Override public void destroy(){destroyed=true;super.destroy();}
  }
  @Before public void setup()throws Exception{
   Provider provider=new Provider("VolnaSyntheticKeyStore",1.0,"Test-only in-memory key store"){};provider.put("KeyStore.AndroidKeyStore",MemoryStore.class.getName());Security.insertProviderAt(provider,1);
   activity=Robolectric.buildActivity(Activity.class).setup().get();activity.getSharedPreferences("profile",0).edit().putString("id","123").commit();Session.put(activity,TOKEN,CLIENT);
-  writer=new BrowserAccountWriter(activity,new AccountWriter.Callback(){public void complete(Intent result){done.add(result);}public void failed(int status,String reason,boolean verification){failures.add(reason);}}){@Override protected WebView createWebView(){FakeWeb w=new FakeWeb();browsers.add(w);return w;}};
+  writer=new BrowserAccountWriter(activity,new AccountWriter.Callback(){public void complete(Intent result){done.add(result);}public void failed(int status,String reason,boolean verification){failures.add(reason);verifications.add(verification);}}){@Override protected WebView createWebView(){FakeWeb w=new FakeWeb();browsers.add(w);return w;}};
  }
  @After public void cleanup(){writer.close();activity.finish();Security.removeProvider("VolnaSyntheticKeyStore");}
  private void tick(){Shadows.shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(250));}
@@ -85,5 +85,7 @@ public class BrowserWriterTest {
 
  @Test public void warmPreparesIdentityOnceWithoutMutationOrUiSuccess(){writer.warm();writer.warm();assertEquals(1,browsers.get(0).prepares);assertEquals(0,browsers.get(0).scripts);assertTrue(done.isEmpty());assertTrue(failures.isEmpty());}
  @Test public void identityWarmupRefreshesOnlyWhenExplicitlyWarmedAfterCacheWindow(){writer.warm();Shadows.shadowOf(Looper.getMainLooper()).idleFor(Duration.ofSeconds(26));assertEquals(1,browsers.get(0).prepares);writer.warm();assertEquals(2,browsers.get(0).prepares);assertEquals(0,browsers.get(0).scripts);}
+ @Test public void providerChallengeExposesPrivateVerificationIntentWithoutLeakingUrl(){deny=true;challengePayload="https://geo.captcha-delivery.com/captcha/?SYNTHETIC_LIKE_CHECK";writer.submit("LIKE","456","","");tick();assertEquals(Arrays.asList("HTTP"),failures);assertEquals(Arrays.asList(true),verifications);Intent intent=writer.verificationIntent();assertNotNull(intent);assertEquals(NativeVerificationActivity.class.getName(),intent.getComponent().getClassName());assertEquals("https://geo.captcha-delivery.com/captcha/?SYNTHETIC_LIKE_CHECK",intent.getStringExtra("challengeUrl"));assertEquals("123",intent.getStringExtra("owner"));assertFalse(intent.getStringExtra("agent").isEmpty());assertFalse(intent.hasExtra("op"));assertFalse(intent.hasExtra("track"));assertTrue(writer.diagnostic().contains("providerChallenge=true"));assertFalse(writer.diagnostic().contains("SYNTHETIC_LIKE_CHECK"));Shadows.shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMinutes(6));assertNull(writer.verificationIntent());}
+ @Test public void closeAndUntrustedChallengeClearVerificationIntent(){deny=true;challengePayload="https://evil.example/captcha";writer.submit("LIKE","456","","");tick();assertEquals(Arrays.asList(false),verifications);assertNull(writer.verificationIntent());challengePayload="https://geo.captcha-delivery.com/captcha/?SYNTHETIC_CLEAR";writer.submit("LIKE","456","","");tick();assertNotNull(writer.verificationIntent());writer.close();assertNull(writer.verificationIntent());}
 
 }

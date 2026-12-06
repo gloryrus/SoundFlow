@@ -192,7 +192,7 @@ public class PlaybackService extends Service {
    }catch(Exception e){
     handler.post(()->{
      if(ticket==generation){
-      error=L10n.t("Не удалось получить поток. Проверьте сеть или доступ к треку.","Could not fetch stream. Check your network or track availability.");
+      error=friendlyStreamError(e);
       if(!retryNetwork(e,ticket))fail();
      }
     });
@@ -234,10 +234,32 @@ public class PlaybackService extends Service {
   boolean transientError=DownloadFault.of(error).retry;
   if(error instanceof PlaybackException){int code=((PlaybackException)error).errorCode;transientError=code==PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_FAILED||code==PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_TIMEOUT||code==PlaybackException.ERROR_CODE_IO_BAD_HTTP_STATUS||code==PlaybackException.ERROR_CODE_IO_UNSPECIFIED;}
   if(!transientError)return false;
+  ScApi.clearStreamCache();
   if(networkAttempts>=6){pendingPosition=position();waitingForNetwork=true;prepared=false;loading=false;releaseLoadWakeLock();releasePlayer();this.error=L10n.t("Нет соединения. Ожидаем восстановления сети.","No connection. Waiting for network recovery.");publish();return true;}
   pendingPosition=position();networkAttempts++;waitingForNetwork=true;prepared=false;loading=true;acquireLoadWakeLock();releasePlayer();this.error="";notice=L10n.t("Восстанавливаем соединение · ","Reconnecting · ")+networkAttempts;publish();
   long delay=Math.min(32000,500L*(1L<<Math.min(6,networkAttempts-1)));
   handler.postDelayed(()->{if(ticket==generation&&waitingForNetwork&&intent.wanted){waitingForNetwork=false;load(true);}},delay);return true;
+ }
+ static String friendlyStreamError(Throwable e){
+  if(e==null)return L10n.t("Не удалось получить поток. Проверьте сеть или доступ.","Could not fetch stream. Check network or access.");
+  if(e instanceof ScApi.ApiError){
+   int s=((ScApi.ApiError)e).status;
+   if(s==401)return L10n.t("Сессия истекла (401). Обновите вход.","Session expired (401). Refresh sign-in.");
+   if(s==403)return L10n.t("SoundCloud ограничил доступ к потоку (403).","SoundCloud denied stream access (403).");
+   if(s==404||s==410)return L10n.t("Трек удалён или недоступен.","Track was removed or is unavailable.");
+   if(s==429)return L10n.t("Слишком много запросов (429). Повторите позже.","Too many requests (429). Try again later.");
+   if(s>=500)return L10n.t("Сервер SoundCloud недоступен (HTTP "+s+").","SoundCloud server unavailable (HTTP "+s+").");
+   return "SoundCloud: HTTP "+s;
+  }
+  String code=DownloadFault.of(e).code;
+  if("ACCESS".equals(code))return L10n.t("Недоступен в текущем регионе или аккаунте.","Unavailable in your current region or account.");
+  if("DEVICE_DRM".equals(code))return L10n.t("Для полного трека нужен Widevine.","Full track requires Widevine.");
+  if("NETWORK".equals(code))return L10n.t("Нет связи с SoundCloud. Проверьте сеть или VPN.","Cannot reach SoundCloud. Check network or VPN.");
+  if("TLS".equals(code))return L10n.t("Ошибка защищённого соединения (TLS).","Secure connection (TLS) error.");
+  String m=e==null||e.getMessage()==null?"":e.getMessage();
+  if(m.contains("Widevine"))return L10n.t("Защищённый поток: нет совместимой лицензии Widevine.","Protected stream: no compatible Widevine license.");
+  if("FORMAT".equals(code)||m.contains("неподдерживаемый адрес аудио")||m.contains("unsupported audio URL"))return L10n.t("Нет совместимого аудиопотока для этого трека.","No compatible audio stream for this track.");
+  return L10n.t("Не удалось получить поток. Проверьте сеть или доступ.","Could not fetch stream. Check network or access.");
  }
  private static String friendlyPlayerError(PlaybackException e,boolean drm){
   if(drm)return DrmBridge.publicError(e);
@@ -246,7 +268,7 @@ public class PlaybackService extends Service {
   if(code==PlaybackException.ERROR_CODE_IO_BAD_HTTP_STATUS||code==PlaybackException.ERROR_CODE_IO_FILE_NOT_FOUND)return L10n.t("Поток временно недоступен","Stream temporarily unavailable");
   return L10n.t("Не удалось воспроизвести трек","Could not play track");
  }
- public void networkAvailable(){if(wave&&waveWaiting&&intent.wanted){waveRetryAfter=0;refillWave();}if(waitingForNetwork&&intent.wanted){waitingForNetwork=false;networkAttempts=0;load(true);}if(noticeArt==null&&!noticeArtPending){noticeArtKey="";requestNoticeArtwork(activeTrack);}}
+ public void networkAvailable(){ScApi.clearStreamCache();if(wave&&waveWaiting&&intent.wanted){waveRetryAfter=0;refillWave();}if(waitingForNetwork&&intent.wanted){waitingForNetwork=false;networkAttempts=0;load(true);}if(noticeArt==null&&!noticeArtPending){noticeArtKey="";requestNoticeArtwork(activeTrack);}}
  void forgetLocal(String uri){if(current.equals(uri)){stopForLocalChange();return;}int old=queue.indexOf(uri);if(old>=0){while(queue.remove(uri)){}index=Math.max(0,queue.indexOf(current));resetShuffleOrder();if(shuffle)ensureShuffleOrder();checkpoint();}}
  private void localError(int ticket){String selected=current;resolver.execute(()->{LocalAudioStore store=localAudioStore();LocalAudioStore.Entry entry=store.get(selected);LocalAudioStore.Access access=entry==null?LocalAudioStore.Access.MISSING:store.probe(entry);if(entry!=null&&access==LocalAudioStore.Access.MISSING)store.remove(selected);handler.post(()->{if(ticket!=generation)return;if(access==LocalAudioStore.Access.MISSING){forgetLocal(selected);return;}error=L10n.t("Не удалось прочитать локальный файл.","Could not read local file.");fail();});});}
  private void fail(){pendingPosition=position();tasteEligible=false;prepared=false;loading=false;intent.wanted=false;releaseLoadWakeLock();checkpoint();releasePlayer();if(error==null||error.isEmpty())error=L10n.t("Поток недоступен","Stream unavailable");publish();}
@@ -262,14 +284,14 @@ public class PlaybackService extends Service {
    if(!focusHeld){intent.pause();error=L10n.t("Аудио занято другим приложением. Нажмите ▶, чтобы продолжить.","Audio is used by another app. Tap ▶ to resume.");checkpoint();publish();return;}}
   if(prepared&&player!=null){error="";player.setVolume(1);player.play();}publish();
  }
- public void resume(){if(waveWaiting){intent.play();waveRetryAfter=0;if(index+1<queue.size()){waveWaiting=false;advance(false);}else refillWave();return;}localEnded=false;handler.removeCallbacks(listenTick);handler.post(listenTick);if(intent.suspended){intent.suspended=false;focusHeld=false;}intent.play();if(!prepared&&!loading){if(!queue.isEmpty())load();return;}startIfFocused();checkpoint();}
+ public void resume(){if(waveWaiting){intent.play();waveRetryAfter=0;if(index+1<queue.size()){waveWaiting=false;advance(false);}else refillWave();return;}localEnded=false;handler.removeCallbacks(listenTick);handler.post(listenTick);if(intent.suspended){intent.suspended=false;focusHeld=false;}intent.play();if(!prepared&&!loading){if(!error.isEmpty())ScApi.clearStreamCache();if(!queue.isEmpty())load();return;}startIfFocused();checkpoint();}
  public void pause(){handler.removeCallbacks(listenTick);if(waitingForNetwork){waitingForNetwork=false;loading=false;}intent.pause();releaseLoadWakeLock();if(player!=null)player.pause();if(audio!=null&&focus!=null)audio.abandonAudioFocusRequest(focus);focusHeld=false;checkpoint();publish();}
  private void likeFromNotice(String id,String owner,boolean liked){
   if(noticeBusy)return;if(id==null||!id.matches("[0-9]{1,20}")||owner==null||owner.isEmpty()||!owner.equals(PlaybackCheckpoint.owner(this))||activeTrack==null||!id.equals(activeTrack.id())||Session.get(this).isEmpty()){error=L10n.t("Лайк не отправлен. Откройте приложение.","Like not sent. Open the app.");publish();return;}
   noticeBusy=true;noticeWriter=new BrowserAccountWriter(getApplicationContext(),new AccountWriter.Callback(){
    private void done(){noticeBusy=false;if(noticeWriter!=null){noticeWriter.close();noticeWriter=null;}}
    public void complete(Intent result){if(stopped){done();return;}if(!owner.equals(result.getStringExtra("owner"))||!owner.equals(PlaybackCheckpoint.owner(PlaybackService.this))||!id.equals(result.getStringExtra("track"))){done();error=L10n.t("Аккаунт изменился. Лайк не подтверждён.","Account changed. Like not confirmed.");publish();return;}new WaveCatalog(PlaybackService.this).liked(id,liked);Library lib=new Library(PlaybackService.this);for(Library.Track t:lib.tracks)if(id.equals(t.id()))t.liked=liked;lib.save();new OfflineStore(PlaybackService.this).updateLiked(id,liked);LikeCache.confirmed(PlaybackService.this,owner,id,liked,lib.find("sc:"+id));likeConfirmed(owner,id,liked);sendBroadcast(new Intent(NotificationLikeService.EVENT).setPackage(getPackageName()).putExtra("owner",owner).putExtra("track",id).putExtra("liked",liked));done();}
-   public void failed(int status,String reason,boolean verification){done();if(stopped)return;error=L10n.t("Лайк не подтверждён"+(status>0?" (HTTP "+status+")":"")+". Откройте приложение.","Like not confirmed"+(status>0?" (HTTP "+status+")":"")+". Open the app.");publish();}
+   public void failed(int status,String reason,boolean verification){done();if(stopped)return;error=verification?L10n.t("SoundCloud требует проверку. Откройте приложение и нажмите ♡.","SoundCloud requires verification. Open the app and tap ♡."):L10n.t("Лайк не подтверждён"+(status>0?" (HTTP "+status+")":"")+". Откройте приложение.","Like not confirmed"+(status>0?" (HTTP "+status+")":"")+". Open the app.");publish();}
   });try{if(!noticeWriter.submit(liked?"LIKE":"UNLIKE",id,"","")){noticeWriter.close();noticeWriter=null;noticeBusy=false;error=L10n.t("Лайк не отправлен.","Like not sent.");publish();}}catch(RuntimeException e){if(noticeWriter!=null)noticeWriter.close();noticeWriter=null;noticeBusy=false;error=L10n.t("Лайк не отправлен.","Like not sent.");publish();}
  }
  void likeConfirmed(String owner,String id,boolean liked){if(playbackOwner.equals(owner)&&activeTrack!=null&&id.equals(activeTrack.id())){activeTrack.liked=liked;publish();}}

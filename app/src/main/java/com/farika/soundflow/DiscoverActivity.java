@@ -468,7 +468,10 @@ public class DiscoverActivity extends FlowActivity {
     if(artwork!=null)artwork.bind(playerCover,t.artwork(),768);
    }
    if(!t.title.equals(playerTitle.getText().toString()))playerTitle.setText(t.title);
-   String pSub=s.error.isEmpty()?t.artist:s.error;
+   boolean hasErr=!s.error.isEmpty();
+   playerArtist.setMaxLines(hasErr?2:1);
+   playerArtist.setTextColor(hasErr?(SoundFlowUi.light?0xffb3261e:0xfff2b8b5):SoundFlowUi.MUTED);
+   String pSub=hasErr?s.error:t.artist;
    if(!pSub.equals(playerArtist.getText().toString()))playerArtist.setText(pSub);
    if(!playSym.equals(playerPlay.getText().toString()))playerPlay.setText(playSym);
    if(playerPrev!=null){playerPrev.setEnabled(prev);playerPrev.setAlpha(prev?1f:.3f);}
@@ -576,9 +579,17 @@ public class DiscoverActivity extends FlowActivity {
   playerTitle.setMaxLines(2);
   playerTitle.setEllipsize(TextUtils.TruncateAt.END);
   playerArtist=SoundFlowUi.text(this,"",15,SoundFlowUi.MUTED,false);
-  playerArtist.setLines(1);
+  playerArtist.setMinLines(1);
   playerArtist.setMaxLines(1);
   playerArtist.setEllipsize(TextUtils.TruncateAt.END);
+  playerArtist.setOnClickListener(v->{
+   PlaybackService ps=PlaybackService.instance;
+   if(ps==null||ps.error.isEmpty())return;
+   Library.Track tr=lib.find(ps.current);
+   new AlertDialog.Builder(this).setTitle(tr==null?"SoundFlow":tr.title).setMessage(ps.error)
+    .setPositiveButton(L10n.t("Повторить","Retry"),(d,w)->{ScApi.clearStreamCache();ps.resume();updatePlayback();})
+    .setNegativeButton(L10n.t("Закрыть","Close"),null).show();
+  });
   desc.addView(playerTitle);
   SoundFlowUi.gap(desc,4);
   desc.addView(playerArtist);

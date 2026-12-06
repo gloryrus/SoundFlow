@@ -66,6 +66,15 @@ public class LocalizationTest {
    String lbl=ApiRefusal.label(code);
    assertFalse("ApiRefusal label has Cyrillic for "+code+": "+lbl,hasCyrillic(lbl));
   }
+  for(Throwable err:new Throwable[]{new ScApi.ApiError(401),new ScApi.ApiError(403),new ScApi.ApiError(404),new ScApi.ApiError(429),new ScApi.ApiError(503),new IOException("SoundCloud does not allow playback in the current region"),new IOException("Full stream requires Widevine, unavailable on this device"),new java.net.SocketTimeoutException("timeout"),new IOException("No compatible audio stream"),null}){
+   String msg=PlaybackService.friendlyStreamError(err);
+   assertFalse("friendlyStreamError empty",msg.isEmpty());
+   assertFalse("friendlyStreamError has Cyrillic in EN: "+msg,hasCyrillic(msg));
+  }
+  assertTrue(ScApi.trusted("https://playback.media-streaming.soundcloud.cloud/abc"));
+  assertTrue(ScApi.trusted("https://eu-west.media-streaming.soundcloud.cloud/abc"));
+  assertFalse(ScApi.trusted("https://media-streaming.soundcloud.cloud.evil.com/abc"));
+  assertFalse(ScApi.trusted("http://playback.media-streaming.soundcloud.cloud/abc"));
  }
  @Test public void notificationsSwitchToEnglish()throws Exception{
   Locale.setDefault(Locale.ENGLISH);

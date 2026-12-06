@@ -21,9 +21,9 @@ public class NativeVerificationActivity extends FlowActivity {
  private Button button(String text,Runnable action){Button b=new Button(this);b.setText(text);b.setAllCaps(false);b.setOnClickListener(v->action.run());return b;}
  @Override public void onCreate(Bundle saved){
   super.onCreate(saved);setResult(RESULT_CANCELED);getWindow().addFlags(WindowManager.LayoutParams.FLAG_SECURE);
-  LinearLayout root=new LinearLayout(this);root.setOrientation(LinearLayout.VERTICAL);root.setPadding(16,16,16,16);
+  LinearLayout root=new LinearLayout(this);root.setOrientation(LinearLayout.VERTICAL);root.setBackgroundColor(SoundFlowUi.BG);root.setPadding(16,16,16,16);
   if(Build.VERSION.SDK_INT>=35)root.setOnApplyWindowInsetsListener((v,i)->{android.graphics.Insets b=i.getInsets(WindowInsets.Type.systemBars());v.setPadding(b.left+16,b.top+16,b.right+16,b.bottom+16);return i;});
-  setContentView(root);status=new TextView(this);status.setTextSize(16);status.setPadding(8,8,8,12);root.addView(status);
+  setContentView(root);status=new TextView(this);status.setTextColor(SoundFlowUi.TEXT);status.setTextSize(15);status.setPadding(8,8,8,12);root.addView(status);
   back=button(L10n.t("Вернуться в плеер","Return to player"),()->{if(received&&bound()){setResult(RESULT_OK,new Intent().putExtra("verificationOnly",true).putExtra("owner",owner));}finish();});root.addView(back);
   root.addView(button(L10n.t("Диагностика","Diagnostics"),()->new AlertDialog.Builder(this).setTitle(L10n.t("Проверка SoundCloud","SoundCloud verification")).setMessage("SoundFlow "+Motion.version(this)+"\nverification="+state+"\nNo account mutation. No URL, token or cookie values included.").setPositiveButton(L10n.t("Закрыть","Close"),null).show()));
   owner=getIntent().getStringExtra("owner");if(owner==null)owner="";

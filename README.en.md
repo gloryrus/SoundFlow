@@ -19,7 +19,7 @@
 </p>
 
 <p align="center">
-  <code>Version 1.2.1</code> · <code>Android 8.0+ (API 26–35)</code> · <code>Java + Media3 ExoPlayer</code> · <code>GNU GPL v3</code>
+  <code>Version 1.2.2</code> · <code>Android 8.0+ (API 26–35)</code> · <code>Java + Media3 ExoPlayer</code> · <code>GNU GPL v3</code>
 </p>
 
 ---
@@ -77,9 +77,9 @@ It is built for when you want to:
 
 ## Installation & Updates
 
-1. Download the signed `SoundFlow-1.2.1.apk` from **[Releases](https://github.com/gloryrus/SoundFlow/releases)**.
+1. Download the signed `SoundFlow-1.2.2.apk` from **[Releases](https://github.com/gloryrus/SoundFlow/releases)**.
 2. Requires **Android 8.0 or newer**.
-3. Updating over a previously installed version works seamlessly as long as the **package (`com.farika.soundflow`) and signing key** match and the new `versionCode` is higher (`1.2.1` uses `versionCode 43`).
+3. Updating over a previously installed version works seamlessly as long as the **package (`com.farika.soundflow`) and signing key** match and the new `versionCode` is higher (`1.2.2` uses `versionCode 44`).
 
 > Debug test builds use a separate application ID (`com.farika.soundflow.dev`) and local debug signing key, so they install side-by-side without overwriting your release data.
 
