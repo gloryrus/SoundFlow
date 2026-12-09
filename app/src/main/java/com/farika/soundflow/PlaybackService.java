@@ -38,10 +38,102 @@ public class PlaybackService extends Service {
  public float speed(){return speed;}
  public void setSpeed(float value){if(value!=0.5f&&value!=1f&&value!=1.5f&&value!=2f)return;speed=value;getSharedPreferences("playback_settings",0).edit().putFloat("speed",value).apply();if(player!=null)player.setPlaybackSpeed(value);publish();}
 
+ public static int crossfadeSeconds(Context c){int v=c.getSharedPreferences("playback_settings",0).getInt("crossfade_sec",0);return (v==2||v==4||v==6)?v:0;}
+ public static void setCrossfadeSeconds(Context c,int sec){int clean=(sec==2||sec==4||sec==6)?sec:0;c.getSharedPreferences("playback_settings",0).edit().putInt("crossfade_sec",clean).apply();}
+
+ private long sleepUntilElapsed=0;private boolean sleepEndTrack=false;
+ private final Runnable sleepTick=new Runnable(){public void run(){
+  if(stopped||sleepUntilElapsed<=0)return;
+  long rem=sleepUntilElapsed-SystemClock.elapsedRealtime();
+  if(rem<=0){
+   sleepUntilElapsed=0;
+   pause();
+   if(player!=null)player.setVolume(1f);
+   publish();
+   return;
+  }
+  if(rem<=8000&&player!=null&&player.isPlaying())player.setVolume(Math.max(0.02f,rem/8000f));
+  handler.postDelayed(this,rem<=8500?150:1000);
+ }};
+ public void setSleepMinutes(int minutes){
+  if(minutes<=0){cancelSleepTimer();return;}
+  sleepEndTrack=false;
+  sleepUntilElapsed=SystemClock.elapsedRealtime()+minutes*60000L;
+  if(player!=null)player.setVolume(1f);
+  handler.removeCallbacks(sleepTick);
+  handler.post(sleepTick);
+  publish();
+ }
+ public void setSleepEndOfTrack(){
+  sleepUntilElapsed=0;
+  handler.removeCallbacks(sleepTick);
+  if(player!=null)player.setVolume(1f);
+  sleepEndTrack=true;
+  publish();
+ }
+ public void cancelSleepTimer(){
+  sleepUntilElapsed=0;
+  sleepEndTrack=false;
+  handler.removeCallbacks(sleepTick);
+  if(player!=null)player.setVolume(1f);
+  publish();
+ }
+ public long sleepRemainingMs(){return sleepUntilElapsed<=0?0:Math.max(0,sleepUntilElapsed-SystemClock.elapsedRealtime());}
+ public boolean sleepEndOfTrack(){return sleepEndTrack;}
+ public boolean sleepActive(){return sleepEndTrack||sleepRemainingMs()>0;}
+
+ private ExoPlayer fadingPlayer;private OfflineStore.Open fadingOffline;
+ private long fadeOutStart=0,fadeOutDur=0,fadeInStart=0,fadeInDur=0;
+ private boolean crossfadeTriggered=false;
+ private final Runnable fadeTick=new Runnable(){public void run(){
+  if(stopped){releaseFading();return;}
+  long now=SystemClock.elapsedRealtime();
+  boolean more=false;
+  if(fadingPlayer!=null&&fadeOutDur>0){
+   float p=(now-fadeOutStart)/(float)fadeOutDur;
+   if(p>=1f){releaseFading();}
+   else{fadingPlayer.setVolume(Math.max(0f,1f-p));more=true;}
+  }
+  if(player!=null&&fadeInDur>0&&fadeInStart>0){
+   float p=(now-fadeInStart)/(float)fadeInDur;
+   if(p>=1f){player.setVolume(1f);fadeInDur=0;fadeInStart=0;}
+   else{player.setVolume(Math.max(0.02f,p));more=true;}
+  }
+  if(more)handler.postDelayed(this,40);
+ }};
+ private void releaseFading(){
+  fadeOutDur=0;fadeOutStart=0;
+  if(fadingPlayer!=null){try{fadingPlayer.release();}catch(RuntimeException ignored){}fadingPlayer=null;}
+  if(fadingOffline!=null){try{fadingOffline.close();}catch(RuntimeException ignored){}fadingOffline=null;}
+ }
+ private void handoffForFadeOut(long durMs){
+  releaseFading();
+  if(player==null||durMs<=120)return;
+  fadingPlayer=player;player=null;
+  fadingOffline=offlineOpen;offlineOpen=null;
+  fadeOutStart=SystemClock.elapsedRealtime();
+  fadeOutDur=durMs;
+  handler.removeCallbacks(fadeTick);
+  handler.post(fadeTick);
+ }
+ Library.Track activeTrack(){return activeTrack;}
+ android.graphics.Bitmap noticeArtwork(){return noticeArt;}
+
  public static final String EVENT="com.farika.soundflow.STATE";public static PlaybackService instance;
  public void resetTaste(){audibleMs=0;lastTick=SystemClock.elapsedRealtime();}
  private long audibleMs=0,lastTick=0;private boolean tasteEligible=false;private TasteStore listeningTaste;private String tasteId="";private long tasteDuration=0;
- private final Runnable listenTick=new Runnable(){public void run(){long now=SystemClock.elapsedRealtime();if(lastTick>0&&tasteEligible&&player!=null&&player.isPlaying())audibleMs+=Math.min(2000,now-lastTick);lastTick=now;if((intent.wanted||intent.suspended||loading)&&now-lastCheckpoint>=10000)checkpoint();if(intent.wanted||intent.suspended||loading)handler.postDelayed(this,1000);}};
+ private final Runnable listenTick=new Runnable(){public void run(){long now=SystemClock.elapsedRealtime();if(lastTick>0&&tasteEligible&&player!=null&&player.isPlaying())audibleMs+=Math.min(2000,now-lastTick);lastTick=now;checkCrossfade();if((intent.wanted||intent.suspended||loading)&&now-lastCheckpoint>=10000)checkpoint();if(intent.wanted||intent.suspended||loading)handler.postDelayed(this,500);}};
+ private void checkCrossfade(){
+  int cfSec=crossfadeSeconds(this);
+  if(cfSec<=0||crossfadeTriggered||!prepared||player==null||!player.isPlaying()||repeat||sleepEndTrack||!canNext())return;
+  long dur=player.getDuration(),pos=player.getCurrentPosition(),cfMs=cfSec*1000L;
+  if(dur!=C.TIME_UNSET&&dur>cfMs+4000L&&pos>0&&dur-pos<=cfMs){
+   crossfadeTriggered=true;
+   handoffForFadeOut(Math.max(400L,dur-pos));
+   fadeInDur=cfMs;
+   advance(false);
+  }
+ }
  private void finishListening(boolean skipped){if(tasteEligible&&listeningTaste!=null&&!tasteId.isEmpty())listeningTaste.record(tasteId,audibleMs,tasteDuration,skipped);audibleMs=0;tasteEligible=false;}
  private AudioEqualizer equalizer;public AudioEqualizer equalizer(){return equalizer;}
  private String offlineUri="";private long offlineExpected;private boolean offlineChecked;private OfflineStore.Open offlineOpen;public String notice="";private long sourceDuration=0;private ExoPlayer player;private MediaSession session;private AudioManager audio;private AudioFocusRequest focus;
@@ -124,7 +216,7 @@ public class PlaybackService extends Service {
  }
  @Override public void onTaskRemoved(Intent rootIntent){checkpoint();super.onTaskRemoved(rootIntent);}
  private void releasePlayer(){if(equalizer!=null)equalizer.release();if(player!=null){player.release();player=null;}if(offlineOpen!=null){offlineOpen.close();offlineOpen=null;}}
- public void stopForLocalChange(){wave=false;waveEpoch++;waveBusy=false;waveWaiting=false;handler.removeCallbacks(waveRetry);intent.pause();checkpoint();stopped=true;finishListening(false);++generation;intent.wanted=false;loading=false;prepared=false;releaseLoadWakeLock();releasePlayer();current="";queue.clear();resetShuffleOrder();PlaybackCheckpoint.clear(this);if(session!=null){session.setPlaybackState(new PlaybackState.Builder().setState(PlaybackState.STATE_STOPPED,0,0).build());session.setActive(false);}stopForeground(STOP_FOREGROUND_REMOVE);getSystemService(NotificationManager.class).cancel(7);sendBroadcast(new Intent(EVENT).setPackage(getPackageName()));stopSelf();}
+ public void stopForLocalChange(){cancelSleepTimer();releaseFading();fadeInDur=0;fadeInStart=0;wave=false;waveEpoch++;waveBusy=false;waveWaiting=false;handler.removeCallbacks(waveRetry);intent.pause();checkpoint();stopped=true;finishListening(false);++generation;intent.wanted=false;loading=false;prepared=false;releaseLoadWakeLock();releasePlayer();current="";queue.clear();resetShuffleOrder();PlaybackCheckpoint.clear(this);if(session!=null){session.setPlaybackState(new PlaybackState.Builder().setState(PlaybackState.STATE_STOPPED,0,0).build());session.setActive(false);}stopForeground(STOP_FOREGROUND_REMOVE);getSystemService(NotificationManager.class).cancel(7);sendBroadcast(new Intent(EVENT).setPackage(getPackageName()));stopSelf();}
  private void load(){load(true);}
  private void load(boolean play){
   if(queue.isEmpty())return;
@@ -132,9 +224,14 @@ public class PlaybackService extends Service {
   playbackOwner=PlaybackCheckpoint.owner(this);finishListening(false);
   current=queue.get(index);activeTrack=new Library(this).find(current);
   localEnded=false;if(LocalAudioStore.isLocal(current)&&activeTrack!=null)pendingPosition=activeTrack.savedPosition;
-  error="";notice="";sourceDuration=0;prepared=false;loading=true;offlineUri="";offlineChecked=false;intent.wanted=play;
+  error="";notice="";sourceDuration=0;prepared=false;loading=true;offlineUri="";offlineChecked=false;crossfadeTriggered=false;intent.wanted=play;
   int ticket=++generation;
   if(play)acquireLoadWakeLock();else releaseLoadWakeLock();
+  int cfSec=crossfadeSeconds(this);
+  if(play&&cfSec>0&&player!=null&&player.isPlaying()){
+   handoffForFadeOut(Math.min(1100L,cfSec*1000L));
+   fadeInDur=Math.min(1200L,cfSec*1000L);fadeInStart=0;
+  }else if(fadingPlayer==null){fadeInDur=0;fadeInStart=0;}
   releasePlayer();checkpoint();publish();
   if(wave){waveRecent.add(current);while(waveRecent.size()>240)waveRecent.remove(waveRecent.iterator().next());refillWave();}
   final Library.Track track=activeTrack;
@@ -222,7 +319,7 @@ public class PlaybackService extends Service {
    @Override public void onPlaybackStateChanged(int state){if(ticket!=generation)return;
     if(state==Player.STATE_READY){if(!offlineChecked&&!offlineUri.isEmpty()&&player.getDuration()>0){offlineChecked=true;final long actual=player.getDuration(),expected=offlineExpected;final String copyUri=offlineUri;if(OfflineQuality.shortCopy(actual,expected))resolver.execute(()->{try{OfflineStore store=new OfflineStore(PlaybackService.this);store.observedDuration(copyUri,actual,expected);AutoDownloads.kick(PlaybackService.this);AutoDownloads.retry(PlaybackService.this);}catch(Exception ignored){}});}networkAttempts=0;waitingForNetwork=false;boolean initial=!prepared;prepared=true;loading=false;releaseLoadWakeLock();if(initial&&intent.canPlay())startIfFocused();else publish();checkpoint();}
     else if(state==Player.STATE_BUFFERING){loading=true;publish();}
-    else if(state==Player.STATE_ENDED){loading=false;localEnded=LocalAudioStore.isLocal(current);if(localEnded)localAudioStore().position(current,0,duration());if(repeat){seek(0);resume();}else if(wave||index+1<queue.size()||shuffle||RepeatPolicy.wraps(playlistContext,repeatPlaylist))advance(false);else{pause();seek(0);}}
+    else if(state==Player.STATE_ENDED){loading=false;localEnded=LocalAudioStore.isLocal(current);if(localEnded)localAudioStore().position(current,0,duration());if(sleepEndTrack){sleepEndTrack=false;pause();seek(0);publish();}else if(repeat){seek(0);resume();}else if(wave||index+1<queue.size()||shuffle||RepeatPolicy.wraps(playlistContext,repeatPlaylist))advance(false);else{pause();seek(0);}}
    }
    @Override public void onPlayerError(PlaybackException e){if(ticket!=generation)return;if(LocalAudioStore.isLocal(current)){localError(ticket);return;}error=friendlyPlayerError(e,drm!=null);handler.post(()->{if(ticket==generation&&!retryNetwork(e,ticket))fail();});}
    @Override public void onIsPlayingChanged(boolean value){if(ticket==generation)publish();}
@@ -282,10 +379,10 @@ public class PlaybackService extends Service {
   if(!focusHeld){int result=audio.requestAudioFocus(focus);focusHeld=result==AudioManager.AUDIOFOCUS_REQUEST_GRANTED;
    if(result==AudioManager.AUDIOFOCUS_REQUEST_DELAYED){intent.transientLoss();notice=L10n.t("Продолжим после освобождения аудио","Will resume when audio becomes available");checkpoint();publish();return;}
    if(!focusHeld){intent.pause();error=L10n.t("Аудио занято другим приложением. Нажмите ▶, чтобы продолжить.","Audio is used by another app. Tap ▶ to resume.");checkpoint();publish();return;}}
-  if(prepared&&player!=null){error="";player.setVolume(1);player.play();}publish();
+  if(prepared&&player!=null){error="";if(fadeInDur>0){player.setVolume(0.02f);fadeInStart=SystemClock.elapsedRealtime();handler.removeCallbacks(fadeTick);handler.post(fadeTick);}else player.setVolume(1);player.play();}publish();
  }
  public void resume(){if(waveWaiting){intent.play();waveRetryAfter=0;if(index+1<queue.size()){waveWaiting=false;advance(false);}else refillWave();return;}localEnded=false;handler.removeCallbacks(listenTick);handler.post(listenTick);if(intent.suspended){intent.suspended=false;focusHeld=false;}intent.play();if(!prepared&&!loading){if(!error.isEmpty())ScApi.clearStreamCache();if(!queue.isEmpty())load();return;}startIfFocused();checkpoint();}
- public void pause(){handler.removeCallbacks(listenTick);if(waitingForNetwork){waitingForNetwork=false;loading=false;}intent.pause();releaseLoadWakeLock();if(player!=null)player.pause();if(audio!=null&&focus!=null)audio.abandonAudioFocusRequest(focus);focusHeld=false;checkpoint();publish();}
+ public void pause(){handler.removeCallbacks(listenTick);handler.removeCallbacks(fadeTick);releaseFading();fadeInDur=0;fadeInStart=0;if(waitingForNetwork){waitingForNetwork=false;loading=false;}intent.pause();releaseLoadWakeLock();if(player!=null)player.pause();if(audio!=null&&focus!=null)audio.abandonAudioFocusRequest(focus);focusHeld=false;checkpoint();publish();}
  private void likeFromNotice(String id,String owner,boolean liked){
   if(noticeBusy)return;if(id==null||!id.matches("[0-9]{1,20}")||owner==null||owner.isEmpty()||!owner.equals(PlaybackCheckpoint.owner(this))||activeTrack==null||!id.equals(activeTrack.id())||Session.get(this).isEmpty()){error=L10n.t("Лайк не отправлен. Откройте приложение.","Like not sent. Open the app.");publish();return;}
   noticeBusy=true;noticeWriter=new BrowserAccountWriter(getApplicationContext(),new AccountWriter.Callback(){
@@ -330,7 +427,7 @@ public class PlaybackService extends Service {
  public void seek(int p){if(p>0)localEnded=false;if(player!=null&&prepared){player.seekTo(p);pendingPosition=Math.max(0,p);checkpoint();publish();}}
  private Notification notification(){return PlaybackNotice.playing(this,activeTrack,isPlaying(),intent.wanted,loading,error,session==null?null:session.getSessionToken(),noticeArt);}
  private void publish(){if(stopped||session==null)return;Library.Track t=activeTrack;requestNoticeArtwork(t);if(t!=null)session.setMetadata(PlaybackNotice.metadata(t,duration(),noticeArt));session.setPlaybackState(PlaybackNotice.state(t,isPlaying(),loading,intent.wanted,position(),speed));getSystemService(NotificationManager.class).notify(7,notification());sendBroadcast(new Intent(EVENT).setPackage(getPackageName()));}
- @Override public void onDestroy(){if(noticeWriter!=null){noticeWriter.close();noticeWriter=null;}noticeBusy=false;checkpoint();stopped=true;waveEpoch++;waveWorker.shutdownNow();noticeArtworkWorker.shutdownNow();finishListening(false);generation++;resolver.shutdownNow();handler.removeCallbacksAndMessages(null);releaseLoadWakeLock();releasePlayer();if(session!=null)session.release();audio.abandonAudioFocusRequest(focus);unregisterReceiver(noisy);instance=null;stopForeground(STOP_FOREGROUND_REMOVE);getSystemService(NotificationManager.class).cancel(7);sendBroadcast(new Intent(EVENT).setPackage(getPackageName()));super.onDestroy();}
+ @Override public void onDestroy(){sleepUntilElapsed=0;sleepEndTrack=false;releaseFading();if(noticeWriter!=null){noticeWriter.close();noticeWriter=null;}noticeBusy=false;checkpoint();stopped=true;waveEpoch++;waveWorker.shutdownNow();noticeArtworkWorker.shutdownNow();finishListening(false);generation++;resolver.shutdownNow();handler.removeCallbacksAndMessages(null);releaseLoadWakeLock();releasePlayer();if(session!=null)session.release();audio.abandonAudioFocusRequest(focus);unregisterReceiver(noisy);instance=null;stopForeground(STOP_FOREGROUND_REMOVE);getSystemService(NotificationManager.class).cancel(7);sendBroadcast(new Intent(EVENT).setPackage(getPackageName()));super.onDestroy();}
  @Override public IBinder onBind(Intent i){return null;}
 
  /** A bounded moving window, not a finite playlist. Independent of the Activity lifecycle. */

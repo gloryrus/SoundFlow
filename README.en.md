@@ -19,7 +19,7 @@
 </p>
 
 <p align="center">
-  <code>Version 1.2.2</code> · <code>Android 8.0+ (API 26–35)</code> · <code>Java + Media3 ExoPlayer</code> · <code>GNU GPL v3</code>
+  <code>Version 1.3.0</code> · <code>Android 8.0+ (API 26–35)</code> · <code>Java + Media3 ExoPlayer</code> · <code>GNU GPL v3</code>
 </p>
 
 ---
@@ -38,14 +38,15 @@ It is built for when you want to:
 
 ## Features
 
-- **Modern Pixel / Material You UI** — clean cards, uniform square full-player cover art, circular artist avatars, instant real-time audio visualizers, and adaptive color ambient lighting from cover art.
-- **Smooth interactive player gestures** — pull up smoothly from the mini-player to reveal the full player, and drag down to dismiss it, following your finger continuously.
+- **Modern Pixel / Material You UI** — smooth `RecyclerView` lists with `DiffUtil` animations, quick-return collapsible search & filter headers on scroll, uniform square full-player cover art, circular artist avatars, instant real-time audio visualizers, and adaptive cover-art ambient lighting.
+- **Smooth interactive player gestures** — pull up smoothly from the mini-player to reveal the full player and drag down to dismiss it, following your finger continuously; built-in **Sleep Timer** (`15 / 30 / 45 / 60 min` or End of Track with gentle fade-out) right next to the speed control.
+- **Smooth track transitions (Crossfade)** — configurable fade-out & crossfade duration (`Off / 2s / 4s / 6s`) in Settings.
 - **Deterministic queue & shuffle** — true deterministic shuffle order: Previous and Next always take you back and forward to the exact same tracks.
-- **Unified search, artists & playlists** — parallel search across tracks, artists, and playlists, dedicated artist and playlist headers with quick Play / Shuffle controls, and a synchronized mini-player on every screen.
+- **Unified search, SoundCloud deep links, artists & playlists** — parallel search across tracks, artists, and playlists, opening `soundcloud.com` and `on.soundcloud.com` links directly in SoundFlow, Share Track link action, dedicated artist & playlist headers with Play / Shuffle, and a synchronized mini-player on every screen.
 - **Professional 10-band equalizer** — 12 calibrated studio presets with matched preamp and stereo width, accurate peak auto-headroom (preventing clipping without unnecessary volume drops), and left/right balance.
-- **Reliable background playback** — Foreground Service (`mediaPlayback`), `MediaSession`, notification and headset controls, `WakeLock` across track transitions, and asynchronous checkpoint persistence.
+- **Reliable background playback & Android Auto** — Foreground Service (`mediaPlayback`), `MediaSession`, full **Android Auto** support (browse My Wave, Favorites, Playlists, Offline & Local + voice search), notification and headset controls, `WakeLock`, and async checkpoint persistence.
 - **Offline & Local library** — caching of available tracks and playlists (including device Widevine offline licenses), Wi-Fi-only download mode, and direct playback of local audio files without copying.
-- **Automatic language detection (EN / RU)** — every screen, dialog, equalizer label, notification, and error message automatically follows your Android system language.
+- **In-app updates & automatic language detection (EN / RU)** — check for new GitHub Releases right inside Settings with in-app APK download, `SHA-256` verification, and system installer launch; every screen, dialog, notification, and error automatically follows your Android system language.
 - **Direct connection to SoundCloud** — official web sign-in without exposing your password to the app, with no proxy servers, tracking, or traffic modification; the session HTTP cache resets automatically on cold start or cache clear.
 
 ---
@@ -57,7 +58,7 @@ It is built for when you want to:
 | **Equalizer bands** | 10 octave bands (`31`, `62`, `125`, `250`, `500`, `1k`, `2k`, `4k`, `8k`, `16k` Hz), `±12 dB` range |
 | **Studio presets (12)** | Reference (Flat), Deep Bass (Sub & Punch), Studio (Harman), Electronic / Club, Hip-Hop / Phonk, Rock / Metal, Pop / Modern Mix, Vocal & Acoustic, Classical / Orchestra, Jazz / Warm Analog, Podcast / Speech, Night (Loudness Contour) |
 | **Additional controls** | Preamp (`-12…+6 dB`), L/R balance, stereo width (`0–150%`), peak auto-headroom |
-| **Playback speed** | Compact `0.5×`, `1×`, `1.5×`, `2×` selector directly in the full player |
+| **Speed & transitions** | Compact `0.5×`, `1×`, `1.5×`, `2×` selector, **Sleep Timer** (`☾`), and configurable **Crossfade** (`Off / 2s / 4s / 6s`) |
 
 ---
 
@@ -77,9 +78,9 @@ It is built for when you want to:
 
 ## Installation & Updates
 
-1. Download the signed `SoundFlow-1.2.2.apk` from **[Releases](https://github.com/gloryrus/SoundFlow/releases)**.
+1. Download the signed `SoundFlow-1.3.0.apk` from **[Releases](https://github.com/gloryrus/SoundFlow/releases)** (or update directly via *Settings → Updates*).
 2. Requires **Android 8.0 or newer**.
-3. Updating over a previously installed version works seamlessly as long as the **package (`com.farika.soundflow`) and signing key** match and the new `versionCode` is higher (`1.2.2` uses `versionCode 44`).
+3. Updating over a previously installed version works seamlessly as long as the **package (`com.farika.soundflow`) and signing key** match and the new `versionCode` is higher (`1.3.0` uses `versionCode 45`).
 
 > Debug test builds use a separate application ID (`com.farika.soundflow.dev`) and local debug signing key, so they install side-by-side without overwriting your release data.
 

@@ -41,7 +41,7 @@ public class ScApi {
  private HttpURLConnection connect(String url,String method,byte[] body,long offset,String validator,boolean useCaches)throws Exception{
   for(int redirect=0;redirect<6;redirect++){
    if(!trusted(url))throw new IOException(L10n.t("Остановлен переход на посторонний сервер","Blocked redirect to an untrusted server"));
-   beforeRequest(method);URL u=new URL(url);HttpURLConnection c=openConnection(u);try{c.setInstanceFollowRedirects(false);c.setUseCaches(useCaches);c.setConnectTimeout(connectTimeoutMs());c.setReadTimeout(readTimeoutMs());c.setRequestMethod(method);c.setRequestProperty("User-Agent","api.soundcloud.com".equals(u.getHost())?"SoundFlow/1.2.2 Android":"Mozilla/5.0");c.setRequestProperty("Accept","application/json, audio/*;q=0.9, */*;q=0.5");c.setRequestProperty("Connection","keep-alive");
+   beforeRequest(method);URL u=new URL(url);HttpURLConnection c=openConnection(u);try{c.setInstanceFollowRedirects(false);c.setUseCaches(useCaches);c.setConnectTimeout(connectTimeoutMs());c.setReadTimeout(readTimeoutMs());c.setRequestMethod(method);c.setRequestProperty("User-Agent","api.soundcloud.com".equals(u.getHost())?"SoundFlow/1.3.0 Android":"Mozilla/5.0");c.setRequestProperty("Accept","application/json, audio/*;q=0.9, */*;q=0.5");c.setRequestProperty("Connection","keep-alive");
    if(apiHost(u)){String t=overrideToken==null?Session.get(context):overrideToken;if(!t.isEmpty()){String auth=AuthCapture.authorization(t);if(auth.isEmpty())auth=AuthCapture.authorization("OAuth "+t);if(!auth.isEmpty())c.setRequestProperty("Authorization",auth);}}
    if("api-v2.soundcloud.com".equals(u.getHost())){c.setRequestProperty("Origin","https://soundcloud.com");c.setRequestProperty("Referer","https://soundcloud.com/");}
    if(apiHost(u))prepareApiConnection(c);
@@ -208,5 +208,53 @@ public class ScApi {
 
  public Bitmap artwork(String url)throws Exception{return artwork(url,512);}
  public Bitmap artwork(String url,int edge)throws Exception{if(!trusted(url))return null;edge=Math.max(32,Math.min(768,edge));String replacement=edge<=200?"-t200x200.":"-t500x500.";String sized=url.replaceFirst("-(?:large|small|badge|tiny|t[0-9]+x[0-9]+)\\.",replacement);byte[] b=read(sized,2*1024*1024);return OfflineArt.decode(b,edge);}
+
+ public static String normalizeSoundCloudLink(String raw){
+  if(raw==null)return "";
+  String s=raw.trim();
+  if(s.isEmpty()||s.length()>2048)return "";
+  try{
+   URI u=new URI(s);
+   String scheme=u.getScheme(),host=u.getHost();
+   if(scheme==null||host==null||u.getRawUserInfo()!=null)return "";
+   if(!scheme.equalsIgnoreCase("https")&&!scheme.equalsIgnoreCase("http"))return "";
+   String h=host.toLowerCase(Locale.ROOT);
+   if(!(h.equals("soundcloud.com")||h.equals("www.soundcloud.com")||h.equals("m.soundcloud.com")||h.equals("on.soundcloud.com")))return "";
+   if(u.getPort()!=-1&&u.getPort()!=80&&u.getPort()!=443)return "";
+   String rebuilt="https://"+(h.equals("m.soundcloud.com")?"soundcloud.com":h)+(u.getRawPath()==null?"":u.getRawPath())+(u.getRawQuery()==null?"":"?"+u.getRawQuery());
+   return trusted(rebuilt)?rebuilt:"";
+  }catch(Exception e){return "";}
+ }
+
+ public JSONObject resolveUrl(String rawUrl)throws Exception{
+  String target=normalizeSoundCloudLink(rawUrl);
+  if(target.isEmpty())throw new IOException(L10n.t("Неподдерживаемая ссылка SoundCloud","Unsupported SoundCloud link"));
+  if(target.startsWith("https://on.soundcloud.com/")){
+   String current=target;
+   for(int i=0;i<5;i++){
+    if(!trusted(current))throw new IOException(L10n.t("Остановлен переход на посторонний сервер","Blocked redirect to an untrusted server"));
+    URL u=new URL(current);
+    HttpURLConnection c=openConnection(u);
+    try{
+     c.setInstanceFollowRedirects(false);c.setUseCaches(false);
+     c.setConnectTimeout(connectTimeoutMs());c.setReadTimeout(readTimeoutMs());
+     c.setRequestMethod("GET");c.setRequestProperty("User-Agent","Mozilla/5.0");
+     int code=c.getResponseCode();
+     if(code>=300&&code<400){
+      String loc=c.getHeaderField("Location");
+      if(loc==null||loc.isEmpty())break;
+      String next=normalizeSoundCloudLink(new URL(u,loc).toString());
+      if(next.isEmpty())throw new IOException(L10n.t("Остановлен переход на посторонний сервер","Blocked redirect to an untrusted server"));
+      current=next;
+      if(!current.startsWith("https://on.soundcloud.com/"))break;
+      continue;
+     }
+     break;
+    }finally{c.disconnect();}
+   }
+   target=current;
+  }
+  return new JSONObject(getNoCache("/resolve?url="+enc(target)));
+ }
 
 }

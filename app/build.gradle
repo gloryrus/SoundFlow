@@ -7,7 +7,7 @@ android {
     buildFeatures { buildConfig true }
     compileSdk 35
     buildToolsVersion '35.0.0'
-    defaultConfig { applicationId 'com.farika.soundflow'; minSdk 26; targetSdk 35; versionCode 44; versionName '1.2.2'; buildConfigField 'String', 'SOURCE_URL', groovy.json.JsonOutput.toJson(sourceUrl); testInstrumentationRunner 'com.farika.soundflow.LabSmoke' }
+    defaultConfig { applicationId 'com.farika.soundflow'; minSdk 26; targetSdk 35; versionCode 45; versionName '1.3.0'; buildConfigField 'String', 'SOURCE_URL', groovy.json.JsonOutput.toJson(sourceUrl); testInstrumentationRunner 'com.farika.soundflow.LabSmoke' }
     testOptions { unitTests.includeAndroidResources = true; unitTests.all { jvmArgs '-Duser.language=ru', '-Duser.country=RU'; systemProperty "robolectric.dependency.repo.url", "https://repo.maven.apache.org/maven2"; systemProperty "soundflow.previewDir", System.getProperty("soundflow.previewDir", file("build/visual-previews").absolutePath) } }
     compileOptions { sourceCompatibility JavaVersion.VERSION_1_8; targetCompatibility JavaVersion.VERSION_1_8 }
     signingConfigs {
@@ -28,6 +28,8 @@ android {
 dependencies {
     implementation 'androidx.annotation:annotation:1.9.1'
     implementation 'androidx.annotation:annotation-experimental:1.4.1'
+    implementation 'androidx.recyclerview:recyclerview:1.3.2'
+    implementation 'androidx.media:media:1.7.0'
     testImplementation 'junit:junit:4.13.2'
     testImplementation 'org.robolectric:robolectric:4.14.1'
     implementation 'androidx.media3:media3-exoplayer:1.5.1'

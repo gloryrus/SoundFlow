@@ -90,7 +90,7 @@ public class OfflineStore {
  }
  private static final class DownloadCancelled extends RuntimeException{DownloadCancelled(Throwable e){super("DOWNLOAD_CANCELLED",e);}}
  private static void validateDuration(OfflineLicenseHelper h,byte[] keySet)throws Exception{if(keySet==null||keySet.length==0)throw new IOException("OFFLINE_LICENSE_MISSING");Pair<Long,Long> p=h.getLicenseDurationRemainingSec(keySet);if(p==null||p.first<=60||p.second<=60)throw new IOException("OFFLINE_LICENSE_EXPIRED_OR_UNCONFIRMED");}
- static DataSource.Factory network(Context c){return new DefaultDataSource.Factory(c,new DefaultHttpDataSource.Factory().setUserAgent("SoundFlow/1.2.2 Android").setConnectTimeoutMs(10000).setReadTimeoutMs(15000).setAllowCrossProtocolRedirects(false));}
+ static DataSource.Factory network(Context c){return new DefaultDataSource.Factory(c,new DefaultHttpDataSource.Factory().setUserAgent("SoundFlow/1.3.0 Android").setConnectTimeoutMs(10000).setReadTimeoutMs(15000).setAllowCrossProtocolRedirects(false));}
  @SuppressWarnings("deprecation")
  private static SimpleCache openCache(File dir){return new SimpleCache(dir,new NoOpCacheEvictor());}
  static CacheDataSource.Factory cacheOnly(SimpleCache cache){return new CacheDataSource.Factory().setCache(cache).setUpstreamDataSourceFactory(null).setCacheWriteDataSinkFactory(null).setFlags(CacheDataSource.FLAG_BLOCK_ON_CACHE);}

@@ -12,20 +12,43 @@ import java.util.UUID;
 /** Visible provider verification only. No AccountScript, account write, login or automatic retry. */
 public class NativeVerificationActivity extends FlowActivity {
  private final Handler handler=new Handler(Looper.getMainLooper());
- private WebView web;private TextView status;private Button back;
+ private WebView web;private TextView status,doneMark;private Button back,diagBtn;
  private String owner="",cipher="",url="",key="",state="NOT_STARTED";
  private boolean showing,received,closed,launching,stopped;private long started;
  protected WebView createWebView(){return new WebView(this);}
  private boolean bound(){return owner.equals(getSharedPreferences("profile",0).getString("id",""))&&cipher.equals(getSharedPreferences("session",0).getString("encrypted",""))&&!getIntent().getBooleanExtra("localRoute",false);}
  private void message(String code,String text){state=code;status.setText(text);}
- private Button button(String text,Runnable action){Button b=new Button(this);b.setText(text);b.setAllCaps(false);b.setOnClickListener(v->action.run());return b;}
+ private int d(int v){return SoundFlowUi.dp(this,v);}
+ private Button button(String text,boolean primary,Runnable action){
+  Button b=new Button(this);b.setText(text);b.setAllCaps(false);b.setTextSize(15);
+  b.setPadding(d(16),d(10),d(16),d(10));b.setMinHeight(d(48));
+  styleButton(b,primary);b.setOnClickListener(v->action.run());return b;
+ }
+ private void styleButton(Button b,boolean primary){
+  b.setTextColor(primary?(SoundFlowUi.light?0xffffffff:0xff0c1a30):SoundFlowUi.TEXT);
+  b.setBackground(SoundFlowUi.shape(this,primary?SoundFlowUi.ACCENT:SoundFlowUi.RAISED,20));
+ }
+ private void finishWithResult(){if(received&&bound())setResult(RESULT_OK,new Intent().putExtra("verificationOnly",true).putExtra("owner",owner));finish();}
+ @SuppressWarnings("deprecation")
+ @Override public void onBackPressed(){finishWithResult();}
  @Override public void onCreate(Bundle saved){
   super.onCreate(saved);setResult(RESULT_CANCELED);getWindow().addFlags(WindowManager.LayoutParams.FLAG_SECURE);
-  LinearLayout root=new LinearLayout(this);root.setOrientation(LinearLayout.VERTICAL);root.setBackgroundColor(SoundFlowUi.BG);root.setPadding(16,16,16,16);
-  if(Build.VERSION.SDK_INT>=35)root.setOnApplyWindowInsetsListener((v,i)->{android.graphics.Insets b=i.getInsets(WindowInsets.Type.systemBars());v.setPadding(b.left+16,b.top+16,b.right+16,b.bottom+16);return i;});
-  setContentView(root);status=new TextView(this);status.setTextColor(SoundFlowUi.TEXT);status.setTextSize(15);status.setPadding(8,8,8,12);root.addView(status);
-  back=button(L10n.t("Вернуться в плеер","Return to player"),()->{if(received&&bound()){setResult(RESULT_OK,new Intent().putExtra("verificationOnly",true).putExtra("owner",owner));}finish();});root.addView(back);
-  root.addView(button(L10n.t("Диагностика","Diagnostics"),()->new AlertDialog.Builder(this).setTitle(L10n.t("Проверка SoundCloud","SoundCloud verification")).setMessage("SoundFlow "+Motion.version(this)+"\nverification="+state+"\nNo account mutation. No URL, token or cookie values included.").setPositiveButton(L10n.t("Закрыть","Close"),null).show()));
+  LinearLayout root=new LinearLayout(this);root.setOrientation(LinearLayout.VERTICAL);root.setBackgroundColor(SoundFlowUi.BG);root.setPadding(d(16),d(14),d(16),d(16));
+  if(Build.VERSION.SDK_INT>=35)root.setOnApplyWindowInsetsListener((v,i)->{android.graphics.Insets b=i.getInsets(WindowInsets.Type.systemBars());v.setPadding(b.left+d(16),b.top+d(14),b.right+d(16),b.bottom+d(16));return i;});
+  setContentView(root);
+  LinearLayout card=SoundFlowUi.card(this);
+  status=new TextView(this);status.setTextColor(SoundFlowUi.TEXT);status.setTextSize(15);card.addView(status);
+  SoundFlowUi.gap(card,12);
+  LinearLayout actions=new LinearLayout(this);actions.setOrientation(LinearLayout.HORIZONTAL);
+  back=button(L10n.t("Вернуться в плеер","Return to player"),false,this::finishWithResult);
+  LinearLayout.LayoutParams bp=new LinearLayout.LayoutParams(0,-2,1);bp.rightMargin=d(8);actions.addView(back,bp);
+  diagBtn=button(L10n.t("Диагностика","Diagnostics"),false,()->new AlertDialog.Builder(this).setTitle(L10n.t("Проверка SoundCloud","SoundCloud verification")).setMessage("SoundFlow "+Motion.version(this)+"\nverification="+state+"\nNo account mutation. No URL, token or cookie values included.").setPositiveButton(L10n.t("Закрыть","Close"),null).show());
+  actions.addView(diagBtn,new LinearLayout.LayoutParams(-2,-2));
+  card.addView(actions);
+  root.addView(card,new LinearLayout.LayoutParams(-1,-2));
+  SoundFlowUi.gap(root,12);
+  doneMark=SoundFlowUi.text(this,"✓",54,SoundFlowUi.ACCENT,true);doneMark.setGravity(Gravity.CENTER);doneMark.setVisibility(View.GONE);
+  root.addView(doneMark,new LinearLayout.LayoutParams(-1,-2));
   owner=getIntent().getStringExtra("owner");if(owner==null)owner="";
   cipher=getSharedPreferences("session",0).getString("encrypted","");url=getIntent().getStringExtra("challengeUrl");
   long issued=getIntent().getLongExtra("issuedAt",-1);long age=SystemClock.elapsedRealtime()-issued;
@@ -80,6 +103,9 @@ public class NativeVerificationActivity extends FlowActivity {
      CookieManager.getInstance().flush();String cookies=CookieManager.getInstance().getCookie("https://api-v2.soundcloud.com/");
      if(cookies==null||!java.util.regex.Pattern.compile("(?:^|;\\s*)datadome=[^;\\s]+").matcher(cookies).find()){stopped=true;message("API_COOKIE_MISSING",L10n.t("Получен ответ проверки, но cookie для нативного API не появился. Лайк не отправлен. Вернитесь в плеер и сообщите этот код.","Verification responded, but the native API cookie was missing. Like was not sent. Return to the player."));return;}
      Session.rememberBrowser(NativeVerificationActivity.this,web.getSettings().getUserAgentString());received=true;showing=false;handler.removeCallbacksAndMessages(null);
+     if(web!=null)web.setVisibility(View.GONE);
+     if(doneMark!=null){doneMark.setPadding(0,d(32),0,d(16));doneMark.setVisibility(View.VISIBLE);}
+     styleButton(back,true);
      message("PROVIDER_RESPONSE_RECEIVED",L10n.t("Ответ проверки получен, cookie доступен API. Это ещё не подтверждение лайка. Вернитесь в плеер и нажмите сердечко один раз: запрос пойдёт нативно.","Verification passed and cookie is ready for the API. Return to the player and tap the heart once to send the like natively."));
      back.setText(L10n.t("Вернуться и проверить нативный лайк","Return and retry native like"));return;
     }

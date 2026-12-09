@@ -8,6 +8,8 @@ import android.os.*;
 import android.text.*;
 import android.view.*;
 import android.widget.*;
+import androidx.recyclerview.widget.DiffUtil;
+import androidx.recyclerview.widget.RecyclerView;
 import org.json.*;
 import java.util.*;
 import java.util.concurrent.*;
@@ -29,8 +31,9 @@ public class DiscoverActivity extends FlowActivity {
  private TextView miniTitle,miniArtist,miniPlay,miniPrev,miniNext,status,more;
  private ProgressBar miniProgress;
  private EditText search;
- private ListView list;
- private BaseAdapter adapter;
+ private HoldRecyclerView list;
+ private DiscoverAdapter adapter;
+ private QuickReturnHeader quickReturn;
  private ScApi api;
  private ArtworkLoader artwork;
  private Library lib;
@@ -42,7 +45,7 @@ public class DiscoverActivity extends FlowActivity {
  private int paletteColor;
  private ImageView playerCover;
  private View playerFallback;
- private TextView playerTitle,playerArtist,playerPlay,playerTime,playerTotal,playerShuffle,playerRepeat,playerPrev,playerNext,playerSpeed;
+ private TextView playerTitle,playerArtist,playerPlay,playerTime,playerTotal,playerShuffle,playerRepeat,playerPrev,playerNext,playerSpeed,playerSleep;
  private SeekBar progress;
  private boolean dragging;
  private final Runnable ticker=new Runnable(){public void run(){updatePlayback();main.postDelayed(this,700);}};
@@ -137,8 +140,11 @@ public class DiscoverActivity extends FlowActivity {
   bar.addView(head,new LinearLayout.LayoutParams(0,-2,1));
   root.addView(bar);
 
+  LinearLayout subHeader=SoundFlowUi.column(this);
+  subHeader.setBackgroundColor(SoundFlowUi.BG);
+
   if(!searching()){
-   buildHeroCard();
+   buildHeroCard(subHeader);
   }
 
   if(searching()){
@@ -164,7 +170,7 @@ public class DiscoverActivity extends FlowActivity {
    pill.addView(clear,new LinearLayout.LayoutParams(d(36),d(36)));
    LinearLayout.LayoutParams sp=new LinearLayout.LayoutParams(-1,d(52));
    sp.setMargins(d(16),d(4),d(16),d(10));
-   root.addView(pill,sp);
+   subHeader.addView(pill,sp);
    search.addTextChangedListener(new TextWatcher(){
     Runnable pending;
     public void beforeTextChanged(CharSequence s,int a,int c,int f){}
@@ -183,50 +189,42 @@ public class DiscoverActivity extends FlowActivity {
   if(searching()||mode.equals("artist")){
    buttons=new LinearLayout(this);
    buttons.setPadding(d(16),0,d(16),d(8));
-   root.addView(buttons);
+   subHeader.addView(buttons);
    tabs();
   }
 
   status=text("",14,false);
   status.setPadding(d(20),d(4),d(20),d(6));
   status.setVisibility(View.GONE);
-  root.addView(status);
+  subHeader.addView(status);
 
-  list=new ListView(this);
-  list.setVerticalScrollBarEnabled(false);
-  list.setHorizontalScrollBarEnabled(false);
-  list.setDivider(new android.graphics.drawable.ColorDrawable(SoundFlowUi.BG));
-  list.setDividerHeight(d(8));
-  list.setClipToPadding(false);
+  FrameLayout content=new FrameLayout(this);
+  content.setClipChildren(true);
+  list=new HoldRecyclerView(this);
+  list.setGapDp(8);
   list.setPadding(d(16),d(4),d(16),d(10));
   list.setBackgroundColor(SoundFlowUi.BG);
   adapter=new DiscoverAdapter();
   list.setAdapter(adapter);
-  root.addView(list,new LinearLayout.LayoutParams(-1,0,1));
+  content.addView(list,new FrameLayout.LayoutParams(-1,-1));
+  content.addView(subHeader,new FrameLayout.LayoutParams(-1,-2,Gravity.TOP));
+  quickReturn=new QuickReturnHeader(subHeader,list,d(16),d(4),d(16),d(10));
+  root.addView(content,new LinearLayout.LayoutParams(-1,0,1));
 
   more=button(L10n.t("Загрузить ещё","Load more"),false,()->load(true));
   more.setVisibility(View.GONE);
 
   buildMiniPlayer();
 
-  list.setOnScrollListener(new android.widget.AbsListView.OnScrollListener(){
-   public void onScrollStateChanged(android.widget.AbsListView v,int state){}
-   public void onScroll(android.widget.AbsListView v,int first,int count,int total){
-    if(!loading&&total>0&&!next.isEmpty()&&first+count>=total-4)load(true);
+  list.addOnScrollListener(new RecyclerView.OnScrollListener(){
+   @Override public void onScrolled(RecyclerView rv,int dx,int dy){
+    int total=adapter.getItemCount();
+    int last=list.lastVisiblePosition();
+    if(!loading&&total>0&&!next.isEmpty()&&last>=total-4)load(true);
    }
   });
-  list.setOnItemClickListener((a,v,p,id)->{
-   if(isTracks()){
-    Library.Track t=tracks.get(p);
-    playTrack(t,false);
-   }else{
-    JSONObject j=entries.get(p);
-    if(mode.equals("people"))open("artist",j.optString("id"),j.optString("username"),j.optString("avatar_url",""));
-    else open("playlist",j.optString("id"),j.optString("title"),j.optString("artwork_url",""));
-   }
-  });
-  list.setOnItemLongClickListener((a,v,p,id)->{
-   if(!isTracks())return false;
+  list.setOnItemLongClickListener((v,p)->{
+   if(!isTracks()||p<0||p>=tracks.size())return false;
    Library.Track t=tracks.get(p);
    JSONObject u=t.remote==null?null:t.remote.optJSONObject("user");
    if(u==null||!u.optString("id").matches("[0-9]{1,20}"))return false;
@@ -238,7 +236,20 @@ public class DiscoverActivity extends FlowActivity {
   updatePlayback();
  }
 
- private void buildHeroCard(){
+ private void onItemClicked(int p){
+  if(p<0)return;
+  if(isTracks()){
+   if(p>=tracks.size())return;
+   playTrack(tracks.get(p),false);
+  }else{
+   if(p>=entries.size())return;
+   JSONObject j=entries.get(p);
+   if(mode.equals("people"))open("artist",j.optString("id"),j.optString("username"),j.optString("avatar_url",""));
+   else open("playlist",j.optString("id"),j.optString("title"),j.optString("artwork_url",""));
+  }
+ }
+
+ private void buildHeroCard(LinearLayout target){
   boolean artist=mode.equals("artist");
   LinearLayout card=SoundFlowUi.column(this);
   card.setPadding(d(16),d(14),d(16),d(14));
@@ -285,7 +296,7 @@ public class DiscoverActivity extends FlowActivity {
 
   LinearLayout.LayoutParams cp=new LinearLayout.LayoutParams(-1,-2);
   cp.setMargins(d(16),0,d(16),d(10));
-  root.addView(card,cp);
+  target.addView(card,cp);
  }
 
  private void playCollection(boolean shuffled){
@@ -477,6 +488,12 @@ public class DiscoverActivity extends FlowActivity {
    if(playerPrev!=null){playerPrev.setEnabled(prev);playerPrev.setAlpha(prev?1f:.3f);}
    if(playerNext!=null){playerNext.setEnabled(nextOk);playerNext.setAlpha(nextOk?1f:.3f);}
    if(playerSpeed!=null)playerSpeed.setText((s.speed()==1f?"1":s.speed()==2f?"2":String.valueOf(s.speed()))+"×");
+   if(playerSleep!=null){
+    boolean slActive=s.sleepActive();
+    playerSleep.setText(SoundFlowUi.sleepBadge(s.sleepRemainingMs(),s.sleepEndOfTrack()));
+    playerSleep.setTextColor(slActive?SoundFlowUi.ACCENT:SoundFlowUi.TEXT);
+    playerSleep.setBackground(SoundFlowUi.shape(this,slActive?SoundFlowUi.TONAL:SoundFlowUi.RAISED,18));
+   }
    playerShuffle.setTextColor(s.shuffle?SoundFlowUi.ACCENT:SoundFlowUi.MUTED);
    playerRepeat.setTextColor(s.repeat||s.repeatPlaylist?SoundFlowUi.ACCENT:SoundFlowUi.MUTED);
    String rep=s.repeat?"↻ 1":s.repeatPlaylist?"↻ ∞":"↻";
@@ -595,6 +612,27 @@ public class DiscoverActivity extends FlowActivity {
   desc.addView(playerArtist);
   titleRow.addView(desc,new LinearLayout.LayoutParams(0,-2,1));
 
+  playerSleep=SoundFlowUi.text(this,"☾",13,SoundFlowUi.TEXT,true);
+  playerSleep.setGravity(Gravity.CENTER);
+  playerSleep.setMinWidth(d(40));
+  playerSleep.setPadding(d(10),0,d(10),0);
+  playerSleep.setBackground(SoundFlowUi.shape(this,SoundFlowUi.RAISED,18));
+  playerSleep.setContentDescription(L10n.t("Таймер сна","Sleep timer"));
+  playerSleep.setTag("sleep_timer");
+  playerSleep.setOnClickListener(v->{
+   PlaybackService ps=PlaybackService.instance;if(ps==null)return;
+   SoundFlowUi.showSleepTimerMenu(this,playerSleep,ps.sleepRemainingMs(),ps.sleepEndOfTrack(),choice->{
+    if(choice>0)ps.setSleepMinutes(choice);
+    else if(choice==-1)ps.setSleepEndOfTrack();
+    else ps.cancelSleepTimer();
+    updatePlayback();
+   });
+  });
+  Motion.press(playerSleep);
+  LinearLayout.LayoutParams slp=new LinearLayout.LayoutParams(-2,d(34));
+  slp.rightMargin=d(6);
+  titleRow.addView(playerSleep,slp);
+
   playerSpeed=SoundFlowUi.text(this,"1×",13,SoundFlowUi.TEXT,true);
   playerSpeed.setGravity(Gravity.CENTER);
   playerSpeed.setPadding(d(10),0,d(10),0);
@@ -648,7 +686,7 @@ public class DiscoverActivity extends FlowActivity {
    Motion.resetMini(mini,false);
    if(paletteAnimator!=null){paletteAnimator.cancel();paletteAnimator=null;}
    playerBackground=null;
-   if(playerDialog==opened){playerDialog=null;playerCover=null;playerFallback=null;playerTitle=null;playerArtist=null;playerPlay=null;playerTime=null;playerTotal=null;playerShuffle=null;playerRepeat=null;playerPrev=null;playerNext=null;playerSpeed=null;progress=null;playerArtUri="";dragging=false;}
+   if(playerDialog==opened){playerDialog=null;playerCover=null;playerFallback=null;playerTitle=null;playerArtist=null;playerPlay=null;playerTime=null;playerTotal=null;playerShuffle=null;playerRepeat=null;playerPrev=null;playerNext=null;playerSpeed=null;playerSleep=null;progress=null;playerArtUri="";dragging=false;}
   });
   playerDialog.setContentView(layout);
   Window w=playerDialog.getWindow();
@@ -688,56 +726,79 @@ public class DiscoverActivity extends FlowActivity {
   paletteAnimator.start();
  }
 
- private static final class RowHolder {
+ private final class RowHolder extends RecyclerView.ViewHolder {
   LinearLayout row;FrameLayout cover;TextView mark,name,sub,chevron;ImageView art;
+  RowHolder(){
+   super(new LinearLayout(DiscoverActivity.this));
+   row=(LinearLayout)itemView;
+   row.setLayoutParams(new RecyclerView.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,ViewGroup.LayoutParams.WRAP_CONTENT));
+   row.setGravity(Gravity.CENTER_VERTICAL);
+   row.setPadding(d(12),d(10),d(12),d(10));
+   row.setMinimumHeight(d(72));
+   cover=new FrameLayout(DiscoverActivity.this);
+   cover.setClipToOutline(true);
+   mark=text("♫",22,true);
+   mark.setTextColor(SoundFlowUi.ACCENT);
+   mark.setGravity(Gravity.CENTER);
+   cover.addView(mark,new FrameLayout.LayoutParams(-1,-1));
+   art=new ImageView(DiscoverActivity.this);
+   art.setScaleType(ImageView.ScaleType.CENTER_CROP);
+   cover.addView(art,new FrameLayout.LayoutParams(-1,-1));
+   row.addView(cover,new LinearLayout.LayoutParams(d(54),d(54)));
+   LinearLayout labels=SoundFlowUi.column(DiscoverActivity.this);
+   labels.setPadding(d(14),0,d(8),0);
+   name=text("",16,true);
+   name.setEllipsize(TextUtils.TruncateAt.END);
+   labels.addView(name);
+   SoundFlowUi.gap(labels,3);
+   sub=text("",13,false);
+   sub.setMaxLines(1);
+   sub.setEllipsize(TextUtils.TruncateAt.END);
+   labels.addView(sub);
+   row.addView(labels,new LinearLayout.LayoutParams(0,-2,1));
+   chevron=SoundFlowUi.text(DiscoverActivity.this,"›",20,SoundFlowUi.MUTED,false);
+   chevron.setGravity(Gravity.CENTER);
+   row.addView(chevron,new LinearLayout.LayoutParams(d(28),d(32)));
+   row.setTag(this);
+   row.setOnClickListener(v->onItemClicked(getBindingAdapterPosition()));
+  }
  }
 
- private final class DiscoverAdapter extends BaseAdapter {
-  public int getCount(){return isTracks()?tracks.size():entries.size();}
-  public Object getItem(int p){return isTracks()?tracks.get(p):entries.get(p);}
-  public long getItemId(int p){return p;}
-  public View getView(int p,View old,ViewGroup parent){
-   RowHolder h;
-   if(old!=null&&old.getTag() instanceof RowHolder){h=(RowHolder)old.getTag();}
-   else{
-    h=new RowHolder();
-    LinearLayout row=new LinearLayout(DiscoverActivity.this);
-    row.setGravity(Gravity.CENTER_VERTICAL);
-    row.setPadding(d(12),d(10),d(12),d(10));
-    row.setMinimumHeight(d(72));
-    h.row=row;
-    h.cover=new FrameLayout(DiscoverActivity.this);
-    h.cover.setClipToOutline(true);
-    h.mark=text("♫",22,true);
-    h.mark.setTextColor(SoundFlowUi.ACCENT);
-    h.mark.setGravity(Gravity.CENTER);
-    h.cover.addView(h.mark,new FrameLayout.LayoutParams(-1,-1));
-    h.art=new ImageView(DiscoverActivity.this);
-    h.art.setScaleType(ImageView.ScaleType.CENTER_CROP);
-    h.cover.addView(h.art,new FrameLayout.LayoutParams(-1,-1));
-    row.addView(h.cover,new LinearLayout.LayoutParams(d(54),d(54)));
-    LinearLayout labels=SoundFlowUi.column(DiscoverActivity.this);
-    labels.setPadding(d(14),0,d(8),0);
-    h.name=text("",16,true);
-    h.name.setEllipsize(TextUtils.TruncateAt.END);
-    labels.addView(h.name);
-    SoundFlowUi.gap(labels,3);
-    h.sub=text("",13,false);
-    h.sub.setMaxLines(1);
-    h.sub.setEllipsize(TextUtils.TruncateAt.END);
-    labels.addView(h.sub);
-    row.addView(labels,new LinearLayout.LayoutParams(0,-2,1));
-    h.chevron=SoundFlowUi.text(DiscoverActivity.this,"›",20,SoundFlowUi.MUTED,false);
-    h.chevron.setGravity(Gravity.CENTER);
-    row.addView(h.chevron,new LinearLayout.LayoutParams(d(28),d(32)));
-    row.setTag(h);
-   }
+ private static long stableHash(String key){long h=0xcbf29ce484222325L;if(key!=null)for(int i=0;i<key.length();i++){h^=key.charAt(i);h*=0x100000001b3L;}return h;}
+
+ private final class DiscoverAdapter extends RecyclerView.Adapter<RowHolder> {
+  private final ArrayList<String> keys=new ArrayList<>();
+  DiscoverAdapter(){setHasStableIds(true);}
+  @Override public int getItemCount(){return isTracks()?tracks.size():entries.size();}
+  private String keyAt(int p){
+   if(isTracks())return p<tracks.size()?"t:"+tracks.get(p).uri:"t:"+p;
+   return p<entries.size()?"e:"+mode+":"+entries.get(p).optString("id"):"e:"+p;
+  }
+  @Override public long getItemId(int p){return stableHash(keyAt(p));}
+  void sync(){
+   final ArrayList<String> oldKeys=new ArrayList<>(keys);
+   final ArrayList<String> newKeys=new ArrayList<>();
+   int count=getItemCount();
+   for(int i=0;i<count;i++)newKeys.add(keyAt(i));
+   keys.clear();keys.addAll(newKeys);
+   if(oldKeys.isEmpty()||newKeys.isEmpty()){notifyDataSetChanged();return;}
+   DiffUtil.DiffResult diff=DiffUtil.calculateDiff(new DiffUtil.Callback(){
+    @Override public int getOldListSize(){return oldKeys.size();}
+    @Override public int getNewListSize(){return newKeys.size();}
+    @Override public boolean areItemsTheSame(int o,int n){return oldKeys.get(o).equals(newKeys.get(n));}
+    @Override public boolean areContentsTheSame(int o,int n){return false;}
+   });
+   diff.dispatchUpdatesTo(this);
+  }
+  @Override public RowHolder onCreateViewHolder(ViewGroup parent,int viewType){return new RowHolder();}
+  @Override public void onBindViewHolder(RowHolder h,int p){
    PlaybackService ps=PlaybackService.instance;
    String name,sub,url;
    boolean personRow=!isTracks()&&mode.equals("people");
    h.cover.setBackground(SoundFlowUi.shape(DiscoverActivity.this,SoundFlowUi.RAISED,personRow?27:14));
    h.mark.setText(personRow?"●":"♫");
    if(isTracks()){
+    if(p>=tracks.size())return;
     Library.Track t=tracks.get(p);
     name=t.title;
     sub=(t.preview()?L10n.t("30с · ","30s · "):"")+t.artist+" · "+Library.time(t.duration);
@@ -748,6 +809,7 @@ public class DiscoverActivity extends FlowActivity {
     h.name.setTextColor(active?SoundFlowUi.ACCENT:SoundFlowUi.TEXT);
     h.chevron.setVisibility(View.GONE);
    }else{
+    if(p>=entries.size())return;
     JSONObject j=entries.get(p);
     name=j.optString(personRow?"username":"title",L10n.t("Без названия","Untitled"));
     JSONObject u=j.optJSONObject("user");
@@ -762,7 +824,6 @@ public class DiscoverActivity extends FlowActivity {
    h.name.setText(name);
    h.sub.setText(sub);
    if(artwork!=null)artwork.bind(h.art,url,Math.max(64,d(54)));
-   return h.row;
   }
  }
 
@@ -801,7 +862,7 @@ public class DiscoverActivity extends FlowActivity {
   if(append&&(loading||next.isEmpty()))return;
   int ticket=++generation;
   String m=mode,v=value.trim(),kind=tab,cursor=append?next:"";
-  if(!append){tracks.clear();entries.clear();next="";adapter.notifyDataSetChanged();}
+  if(!append){tracks.clear();entries.clear();next="";adapter.sync();}
   more.setVisibility(View.GONE);
   if(searching()&&v.isEmpty()){
    status.setText(L10n.t("Введите запрос","Enter a search query"));
@@ -834,10 +895,11 @@ public class DiscoverActivity extends FlowActivity {
       if(!exists)entries.add(j);
      }
      next=result.next==null||result.next.equals(cursor)?"":result.next;
-     adapter.notifyDataSetChanged();
+     adapter.sync();
      updateHeroFromData();
      if(!append)Motion.enter(list);
      int n=isTracks()?tracks.size():entries.size();
+     if(n==0&&quickReturn!=null)quickReturn.expand(false);
      status.setText(n==0?L10n.t("Ничего не найдено","Nothing found"):"");
      status.setVisibility(n==0?View.VISIBLE:View.GONE);
      more.setVisibility(View.GONE);
