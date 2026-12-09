@@ -193,6 +193,11 @@ final class SoundFlowUi {
   int yOff=-(anchor.getHeight()+ph+dp(c,8));
   popup.showAsDropDown(anchor,xOff,yOff);
  }
+ static String sleepStatusText(int choice){
+  if(choice>0)return L10n.t("Таймер сна: "+choice+" мин","Sleep timer: "+choice+" min");
+  if(choice==-1)return L10n.t("Таймер сна: до конца трека","Sleep timer: end of track");
+  return L10n.t("Таймер сна выключен","Sleep timer off");
+ }
  static String sleepBadge(long remainingMs,boolean endOfTrack){
   if(endOfTrack)return "☾ 1";
   if(remainingMs<=0)return "☾";
@@ -201,34 +206,37 @@ final class SoundFlowUi {
   long mins=(sec+59)/60;
   return mins+L10n.t("м","m");
  }
- /** Compact floating popover for Sleep Timer selection (15/30/45/60 min, end of track, off). */
- static void showSleepTimerMenu(Context c,View anchor,long remainingMs,boolean endOfTrack,Consumer<Integer> onPick){
-  if(anchor==null)return;
+ /** Compact floating popover for Sleep Timer selection (5/15/30/45/60 min, end of track, off). */
+ static PopupWindow showSleepTimerMenu(Context c,View anchor,long remainingMs,boolean endOfTrack,Consumer<Integer> onPick){
+  if(anchor==null)return null;
   LinearLayout col=column(c);
-  int pad=dp(c,6);
+  int pad=dp(c,8);
   col.setPadding(pad,pad,pad,pad);
   GradientDrawable bg=shape(c,SURFACE,20);
   bg.setStroke(dp(c,1),light?0x20182339:0x28eef2fa);
   col.setBackground(bg);
-  col.setElevation(dp(c,10));
-  final PopupWindow popup=new PopupWindow(col,ViewGroup.LayoutParams.WRAP_CONTENT,ViewGroup.LayoutParams.WRAP_CONTENT,true);
-  popup.setOutsideTouchable(true);
-  popup.setBackgroundDrawable(new ColorDrawable(Color.TRANSPARENT));
-  popup.setElevation(dp(c,10));
-  TextView hdr=text(c,L10n.t("Таймер сна","Sleep timer"),12,MUTED,true);
-  hdr.setPadding(dp(c,12),dp(c,6),dp(c,12),dp(c,6));
+  col.setElevation(dp(c,12));
+  String title=L10n.t("Таймер сна","Sleep timer");
+  if(endOfTrack)title+=" · "+L10n.t("до конца трека","end of track");
+  else if(remainingMs>0){
+   long sec=(remainingMs+999)/1000;
+   title+=" · "+(sec/60)+":"+(sec%60<10?"0":"")+(sec%60);
+  }
+  TextView hdr=text(c,title,12,MUTED,true);
+  hdr.setPadding(dp(c,8),dp(c,4),dp(c,8),dp(c,8));
   col.addView(hdr);
   LinearLayout minsRow=new LinearLayout(c);
   minsRow.setOrientation(LinearLayout.HORIZONTAL);
-  int[] mins={15,30,45,60};
+  int[] mins={5,15,30,45,60};
   int ripple=(ACCENT&0x00ffffff)|0x26000000;
+  final PopupWindow[] ref=new PopupWindow[1];
   for(int i=0;i<mins.length;i++){
    final int m=mins[i];
    TextView item=text(c,m+L10n.t("м","m"),13,TEXT,true);
    item.setGravity(Gravity.CENTER);
    item.setBackground(new RippleDrawable(ColorStateList.valueOf(ripple),shape(c,RAISED,16),null));
-   item.setOnClickListener(v->{popup.dismiss();onPick.accept(m);});
-   LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(dp(c,46),dp(c,34));
+   item.setOnClickListener(v->{if(ref[0]!=null)ref[0].dismiss();onPick.accept(m);});
+   LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(dp(c,44),dp(c,36));
    if(i>0)lp.leftMargin=dp(c,4);
    minsRow.addView(item,lp);
   }
@@ -236,23 +244,40 @@ final class SoundFlowUi {
   gap(col,6);
   TextView eot=text(c,L10n.t("До конца трека","End of track"),13,endOfTrack?(light?0xffffffff:0xff0b172a):TEXT,true);
   eot.setGravity(Gravity.CENTER);
-  eot.setPadding(dp(c,12),dp(c,8),dp(c,12),dp(c,8));
+  eot.setPadding(dp(c,12),dp(c,9),dp(c,12),dp(c,9));
   eot.setBackground(new RippleDrawable(ColorStateList.valueOf(ripple),shape(c,endOfTrack?ACCENT:RAISED,16),null));
-  eot.setOnClickListener(v->{popup.dismiss();onPick.accept(-1);});
+  eot.setOnClickListener(v->{if(ref[0]!=null)ref[0].dismiss();onPick.accept(-1);});
   col.addView(eot,new LinearLayout.LayoutParams(-1,-2));
   if(endOfTrack||remainingMs>0){
    gap(col,6);
    TextView off=text(c,L10n.t("Выключить таймер","Turn off timer"),13,ERROR,true);
    off.setGravity(Gravity.CENTER);
-   off.setPadding(dp(c,12),dp(c,8),dp(c,12),dp(c,8));
+   off.setPadding(dp(c,12),dp(c,9),dp(c,12),dp(c,9));
    off.setBackground(new RippleDrawable(ColorStateList.valueOf(ripple),shape(c,Color.TRANSPARENT,16),null));
-   off.setOnClickListener(v->{popup.dismiss();onPick.accept(0);});
+   off.setOnClickListener(v->{if(ref[0]!=null)ref[0].dismiss();onPick.accept(0);});
    col.addView(off,new LinearLayout.LayoutParams(-1,-2));
   }
-  col.measure(View.MeasureSpec.UNSPECIFIED,View.MeasureSpec.UNSPECIFIED);
-  int pw=col.getMeasuredWidth(),ph=col.getMeasuredHeight();
-  int xOff=Math.min(0,anchor.getWidth()-pw);
-  int yOff=-(anchor.getHeight()+ph+dp(c,8));
-  popup.showAsDropDown(anchor,xOff,yOff);
+  int pw=dp(c,44)*mins.length+dp(c,4)*(mins.length-1)+pad*2;
+  col.measure(View.MeasureSpec.makeMeasureSpec(pw,View.MeasureSpec.EXACTLY),View.MeasureSpec.UNSPECIFIED);
+  int ph=col.getMeasuredHeight();
+  PopupWindow popup=new PopupWindow(col,pw,ViewGroup.LayoutParams.WRAP_CONTENT,true);
+  ref[0]=popup;
+  popup.setOutsideTouchable(true);
+  popup.setBackgroundDrawable(new ColorDrawable(Color.TRANSPARENT));
+  popup.setElevation(dp(c,12));
+  int[] loc=new int[2];
+  anchor.getLocationInWindow(loc);
+  int screenW=c.getResources().getDisplayMetrics().widthPixels;
+  int margin=dp(c,12);
+  if(loc[0]>0||loc[1]>0){
+   int x=Math.max(margin,Math.min(screenW-pw-margin,loc[0]+anchor.getWidth()-pw));
+   int y=Math.max(margin,loc[1]-ph-dp(c,8));
+   popup.showAtLocation(anchor,Gravity.NO_GRAVITY,x,y);
+  }else{
+   int xOff=Math.min(0,anchor.getWidth()-pw);
+   int yOff=-(anchor.getHeight()+ph+dp(c,8));
+   popup.showAsDropDown(anchor,xOff,yOff);
+  }
+  return popup;
  }
 }

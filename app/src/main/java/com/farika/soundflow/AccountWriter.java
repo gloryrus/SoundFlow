@@ -52,6 +52,7 @@ public class AccountWriter {
      case "LIKE":case "UNLIKE":api.nativeLike(owner,track,"LIKE".equals(operation));break;
      case "CREATE":resultPlaylist=api.nativeCreate(owner,title,track).getString("id");break;
      case "ADD":api.nativeAdd(owner,playlist,track);break;
+     case "REMOVE":api.nativeRemove(owner,playlist,track);break;
      default:throw new FastAccountApi.Failure("INVALID_OPERATION");
     }
     api.check();result=new Intent().putExtra("owner",owner).putExtra("op",operation).putExtra("track",track).putExtra("playlist",resultPlaylist);

@@ -113,7 +113,7 @@ public class LoginActivity extends FlowActivity {
   if(!webReady)return;
 
   WebSettings s=web.getSettings();
-  s.setUserAgentString(AccountBrowserProfile.desktop(s.getUserAgentString()));
+  Session.migrateLegacyBrowserAgent(this);
   Session.rememberBrowser(this,s.getUserAgentString());
   s.setJavaScriptEnabled(true);s.setDomStorageEnabled(true);s.setAllowFileAccess(false);s.setAllowContentAccess(false);
   s.setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);s.setUseWideViewPort(true);s.setLoadWithOverviewMode(true);

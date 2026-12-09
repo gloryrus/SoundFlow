@@ -106,8 +106,8 @@ public class NativeVerificationActivity extends FlowActivity {
      if(web!=null)web.setVisibility(View.GONE);
      if(doneMark!=null){doneMark.setPadding(0,d(32),0,d(16));doneMark.setVisibility(View.VISIBLE);}
      styleButton(back,true);
-     message("PROVIDER_RESPONSE_RECEIVED",L10n.t("Ответ проверки получен, cookie доступен API. Это ещё не подтверждение лайка. Вернитесь в плеер и нажмите сердечко один раз: запрос пойдёт нативно.","Verification passed and cookie is ready for the API. Return to the player and tap the heart once to send the like natively."));
-     back.setText(L10n.t("Вернуться и проверить нативный лайк","Return and retry native like"));return;
+     message("PROVIDER_RESPONSE_RECEIVED",L10n.t("Ответ проверки получен. Вернитесь в плеер и нажмите сердечко ещё раз.","Verification response received. Return to the player and tap the heart once more."));
+     back.setText(L10n.t("Вернуться в плеер","Return to player"));return;
     }
    }catch(Exception ignored){}
    handler.postDelayed(poll,500);

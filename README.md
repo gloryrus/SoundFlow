@@ -19,7 +19,7 @@
 </p>
 
 <p align="center">
-  <code>Версия 1.3.0</code> · <code>Android 8.0+ (API 26–35)</code> · <code>Java + Media3 ExoPlayer</code> · <code>GNU GPL v3</code>
+  <code>Версия 1.3.1</code> · <code>Android 8.0+ (API 26–35)</code> · <code>Java + Media3 ExoPlayer</code> · <code>GNU GPL v3</code>
 </p>
 
 ---
@@ -78,9 +78,9 @@
 
 ## Установка и обновление
 
-1. Скачайте подписанный APK `SoundFlow-1.3.0.apk` из раздела **[Releases](https://github.com/gloryrus/SoundFlow/releases)** (или обновитесь прямо через *Настройки → Обновления*).
+1. Скачайте подписанный APK `SoundFlow-1.3.1.apk` из раздела **[Releases](https://github.com/gloryrus/SoundFlow/releases)** (или обновитесь прямо через *Настройки → Обновления*).
 2. Требуется **Android 8.0 или новее**.
-3. Обновление поверх ранее установленной версии выполняется автоматически, если совпадают **пакет (`com.farika.soundflow`) и ключ подписи**, а `versionCode` новой сборки выше установленного (в `1.3.0` — `versionCode 45`).
+3. Обновление поверх ранее установленной версии выполняется автоматически, если совпадают **пакет (`com.farika.soundflow`) и ключ подписи**, а `versionCode` новой сборки выше установленного (в `1.3.1` — `versionCode 46`).
 
 > Тестовая debug-сборка использует отдельный пакет (`com.farika.soundflow.dev`) и локальный debug-ключ, поэтому устанавливается рядом с релизом и не перезаписывает ваши данные.
 
